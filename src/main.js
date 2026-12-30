@@ -1,8 +1,8 @@
 import { homepage, version } from '../package.json';
 import { installHooks } from './game/hooks.js';
 import { settingsPage } from './game/settings-page.js';
-import { materialsOf } from './people/materials.js';
 import { startPainter } from './people/painter.js';
+import { surfaceOf } from './people/surface.js';
 import { settings } from './settings.js';
 
 function start() {
@@ -17,7 +17,7 @@ function start() {
   );
   PreferenceRegisterExtensionSetting(settingsPage);
   // For the tests, and for looking at things in the browser's console.
-  globalThis.BCGPlus = Object.freeze({ version, settings, materialsOf });
+  globalThis.BCGPlus = Object.freeze({ version, settings, surfaceOf });
 }
 
 // The addresses of the game also have pages without it.

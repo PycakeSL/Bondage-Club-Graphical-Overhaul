@@ -3,7 +3,7 @@
  * `lit`       their picture in the light of the room, for each picture the game has of them
  * `shadow`    their outline as a shadow (people/shadows.js)
  * `layers`    the clothes the game drew, in order
- * `materials` the map of what shines (people/materials.js)
+ * `surface`   the map of what shines and what is in the shade (people/surface.js)
  * `look`      what they wear, `since` when, and when it was last `measured`
  * `shown`     what was drawn last, and where
  * `fade`      the picture that is fading out (people/movement.js)
@@ -12,7 +12,7 @@ const newRecord = () => ({
   lit: new Map(),
   shadow: undefined,
   layers: [],
-  materials: undefined,
+  surface: null,
   look: '',
   since: 0,
   measured: 0,

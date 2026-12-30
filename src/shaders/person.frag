@@ -2,11 +2,11 @@
 // Lights one character. The drawings are flat, so their roundness is guessed from
 // their outline: near an edge the surface turns away from us, towards that edge.
 precision highp float;
-uniform sampler2D tex, materials; // materials: red is gloss, green is metal
+uniform sampler2D tex, surface; // surface: red is gloss, green is metal, blue is shade
 uniform vec2 px;
 uniform vec3 top, bottom, key;
 uniform vec2 toLight;
-uniform float level, power, amount, flip, shine, crisp, blurred;
+uniform float level, power, amount, flip, shine, depth, crisp, blurred;
 in vec2 uv; out vec4 result;
 
 vec2 outward(float radius, float lod) {
@@ -28,7 +28,7 @@ vec3 facing(vec2 broad) {
 	for (int i = 0; i < 8; i++) {
 		float angle = float(i) * 0.7853982;
 		vec2 d = vec2(cos(angle), sin(angle));
-		vec2 m = textureLod(materials, uv + d * 13.0 * px, 3.0).rg;
+		vec2 m = textureLod(surface, uv + d * 13.0 * px, 3.0).rg;
 		piece -= d * max(m.r, m.g);
 	}
 	vec2 dx = vec2(3.0 * px.x, 0.0), dy = vec2(0.0, 3.0 * px.y);
@@ -63,7 +63,12 @@ void main() {
 	vec3 lit = base * max(light, vec3(0.0));
 	lit += key * rim * power * amount * (0.07 + 0.8 * base) * (0.4 + 0.6 * level);
 
-	vec2 material = texture(materials, uv).rg * shine;
+	vec3 clothes = texture(surface, uv).rgb;
+	// Shade under a collar or a skirt: darker, and deeper in colour than grey would be.
+	float shade = min(clothes.b * depth, 1.0);
+	lit *= mix(1.0, 0.5, shade) * pow(max(base, vec3(0.03)), vec3(0.24 * shade));
+
+	vec2 material = clothes.rg * shine;
 	if (max(material.r, material.g) > 0.02) {
 		vec3 n = facing(broad);
 		float latex = smoothstep(0.55, 0.95, material.r), leather = material.r * (1.0 - latex);

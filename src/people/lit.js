@@ -1,16 +1,16 @@
 import { takeCanvas } from '../core/canvases.js';
 import { clamp } from '../core/maths.js';
 import { settings, strength } from '../settings.js';
-import { materialsOf } from './materials.js';
 import { paint } from './painter.js';
 import { recordOf } from './record.js';
+import { surfaceOf } from './surface.js';
 
-export function litCanvas(C, source, light, screenX, zoom, flipped) {
+function litCanvas(C, source, light, screenX, zoom, flipped) {
   // Eight steps are enough to turn the light, and save repainting while people move.
   const across =
     Math.round(clamp(((screenX.light - screenX.person) / screenX.width) * 1.8, -1, 1) * 4) / 4;
   const step = Math.round(clamp(zoom, 0.25, 1) * 8) / 8;
-  const key = `${light.id}|${across}|${settings.strength}|${flipped}|${settings.light}|${settings.shine}|${settings.sharp && step}`;
+  const key = `${light.id}|${across}|${settings.strength}|${flipped}|${settings.light}|${settings.shine}|${settings.depth}|${settings.sharp && step}`;
   const record = recordOf(C);
   let done = record.lit.get(source);
   if (done?.key === key) return done.canvas;
@@ -22,20 +22,14 @@ export function litCanvas(C, source, light, screenX, zoom, flipped) {
     const power = strength();
     const how = {
       amount: settings.light ? power : 0,
-      shine: power,
+      shine: settings.shine ? power : 0,
+      depth: settings.depth ? power : 0,
       crisp: settings.sharp ? 0.55 : 0,
       zoom: step,
       flipped,
     };
     if (
-      !paint(
-        source,
-        done.canvas,
-        settings.shine ? materialsOf(C) : null,
-        light,
-        [across / length, up / length],
-        how,
-      )
+      !paint(source, done.canvas, surfaceOf(C, flipped), light, [across / length, up / length], how)
     )
       return null;
   } catch {
@@ -44,4 +38,11 @@ export function litCanvas(C, source, light, screenX, zoom, flipped) {
   done.key = key;
   record.lit.set(source, done);
   return done.canvas;
+}
+
+/** Somebody's picture in the light of the room, or as the game made it when nothing changes. */
+export function pictureOf({ C, x, width, flipped }, source, { light, lightX, bounds }) {
+  if (!(settings.light || settings.shine || settings.depth || settings.sharp)) return source;
+  const where = { light: lightX, person: x + width / 2, width: bounds.w };
+  return litCanvas(C, source, light, where, width / source.width, flipped) ?? source;
 }

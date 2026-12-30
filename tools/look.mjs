@@ -17,7 +17,7 @@ async function sideBySide() {
   const nextFrame = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 120)));
   for (const on of [false, true]) {
     for (const part in BCGPlus.settings) {
-      if (part !== 'strength') BCGPlus.settings[part] = on;
+      if (typeof BCGPlus.settings[part] === 'boolean') BCGPlus.settings[part] = on;
     }
     await nextFrame();
     const left = on ? 1000 : 0;

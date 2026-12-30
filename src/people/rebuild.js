@@ -14,7 +14,7 @@ function keepMeasured(record, old) {
   if (!settled || CurrentTime - old.measured >= 10000) return;
   record.measured = old.measured;
   record.shadow = old.shadow;
-  if (urls(old.layers) === urls(record.layers)) record.materials = old.materials;
+  if (urls(old.layers) === urls(record.layers)) record.surface = old.surface;
 }
 
 /** The game is putting a character's picture together anew: start over, but waste nothing. */
@@ -31,10 +31,10 @@ export function rebuild(C, build) {
   if (fade && !(C.HasScriptedAssets && fade.look === record.look)) record.fade = fade;
   if (C.HasScriptedAssets) keepMeasured(record, old);
 
-  const inUse = [record.fade?.canvas, record.materials, record.shadow?.canvas];
+  const inUse = [record.fade?.canvas, record.surface?.canvas, record.shadow?.canvas];
   const lit = [...(old?.lit.values() ?? [])].map((entry) => entry.canvas);
   for (const canvas of [
-    old?.materials,
+    old?.surface?.canvas,
     old?.shadow?.canvas,
     old?.fade?.canvas,
     fade?.canvas,

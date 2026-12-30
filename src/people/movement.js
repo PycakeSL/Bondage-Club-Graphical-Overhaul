@@ -60,14 +60,24 @@ const isHeldStill = (C) => C.IsEnclose() || C.IsMounted() || !!InventoryGet(C, '
 
 const STILL = { breath: 0, sway: 0, tall: 0, hanging: false };
 
+let breathing = 0, // how far everybody is, in breaths
+  breathedAt = 0;
+
+/** Counts on from the frame before, so that nobody jumps when the pace changes. */
+function breathsSoFar() {
+  breathing += ((CurrentTime - breathedAt) / 60_000) * settings.pace;
+  breathedAt = CurrentTime;
+  return breathing;
+}
+
 /** How somebody moves right now. Everybody has their own rhythm. */
 function motionOf(C, body, place) {
   const own = (C.MemberNumber ?? 0) * 2.399,
     now = CurrentTime / 1000;
-  const wave = now * 1.45 + own;
+  const wave = breathsSoFar() * 2 * Math.PI + own;
   const lying = !!C.PoseMapping?.BodyFull;
   return {
-    breath: Math.sin(wave + 0.35 * Math.sin(wave)),
+    breath: (settings.breath / 100) * Math.sin(wave + 0.35 * Math.sin(wave)),
     sway: lying ? 0 : Math.sin(now * 0.83 + own) * 0.7 + Math.sin(now * 0.47 + own * 1.7) * 0.5,
     tall: ((body.low - body.high) / place.rows) * place.height,
     hanging: lowestOf(body, place).hanging,

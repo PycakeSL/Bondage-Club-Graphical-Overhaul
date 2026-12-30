@@ -1,5 +1,6 @@
 // What is going on in the frame the game is drawing now.
 import { airOf } from '../room/air.js';
+import { floorOf } from '../room/floors.js';
 import { lightOf } from '../room/light.js';
 import { PARTS, settings } from '../settings.js';
 
@@ -69,7 +70,9 @@ export function enterScene(url, bounds, options) {
     bounds,
     options?.sizeMode ?? DrawingResizeMode.FillOriginalRatio,
   );
-  const lightX = to[0] + ((light.key.x * image.width - from[0]) / from[2]) * to[2];
+  /** Where on the screen a place in the picture is, given as a part of its width. */
+  const across = (part) => to[0] + ((part * image.width - from[0]) / from[2]) * to[2];
+  const floor = floorOf(url);
 
   const { standing, arriving } = frame;
   const people =
@@ -77,7 +80,15 @@ export function enterScene(url, bounds, options) {
   const inverted = !!options?.inverted;
   // Only behind people: a card table or a menu is not a room.
   const lived = people.length > 0 && !inverted && CurrentModule !== 'MiniGame';
-  frame.scene = { light, lightX, bounds, inverted, lived, air: airOf(url) };
+  frame.scene = {
+    light,
+    lightX: across(light.key.x),
+    floor: floor && { ...floor, matte: floor.matte?.map(across) },
+    air: airOf(url),
+    bounds,
+    inverted,
+    lived,
+  };
   if (lived) frame.backdrop = { url, image, scene: frame.scene, from, to };
   return people;
 }

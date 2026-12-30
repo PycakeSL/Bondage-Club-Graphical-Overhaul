@@ -4,13 +4,17 @@ BCG+ for short: a plugin that makes Bondage Club look better.
 
 ![A rainy street without the plugin on the left, and with it on the right](example.jpg)
 
-It has seven parts, each with its own switch:
+It has nine parts, each with its own switch:
 
 - **Light:** characters take on the light and colour of the room picture.
 - **Shadows:** on the floor, pointing away from the light.
+- **Reflections:** wet streets and polished floors mirror the people on them. The room
+  pictures end just below the feet, so there is only a little floor to see it on.
 - **Shine:** latex reflects, leather gleams and metal mirrors the room. Clothes on top of
   something shiny hide it.
-- **Movement:** people breathe and sway a little, and new clothes fade in.
+- **Small shadows between clothes:** under a chin, a skirt, a collar or a hand.
+- **Movement:** people breathe and sway a little, and new clothes fade in. Two sliders set
+  how deep and how often they breathe.
 - **Atmosphere:** lamps glow, dust floats in rooms, rain and snow fall in the rainy and
   snowy pictures.
 - **Soft background:** the wall behind people is slightly blurred, the floor stays sharp.
@@ -31,8 +35,8 @@ extension settings. It also looks for new versions by itself, unless you switch 
 **Coming from BC Room Light?** That was the old name. Delete that script, because two at
 once would light everything twice. Your settings stay.
 
-**Settings:** in the game, Preferences, Extensions, BCG+. There is a switch for each part
-and one strength for all, with a preview beside it.
+**Settings:** in the game, Preferences, Extensions, BCG+. There is a switch for each part,
+two sliders for breathing, and one strength for all, with a preview beside it.
 
 **Remove:** delete the script in Tampermonkey and reload.
 
@@ -45,7 +49,7 @@ and one strength for all, with a preview beside it.
 - **People in cages and on other furniture:** they do not sway, because the furniture is
   part of their picture and would move with them.
 - **Your own room pictures:** they are never blurred, in case there is writing on them,
-  and get no dust, rain or snow. Light, shadows and lamp glow do work.
+  and get no reflections, dust, rain or snow. Light, shadows and lamp glow do work.
 - **The map view:** its rooms are made of tiles, so there is no room picture to read.
 
 If your computer is set to show less movement, breathing starts switched off.
@@ -54,10 +58,11 @@ If your computer is set to show less movement, breathing starts switched off.
 
 - The light is guessed from a flat picture. The brightest part of the room counts as the
   lamp, so a big white wall can fool it.
+- Which floors are wet or polished is a list made by eye, in `src/room/floors.js`.
 - What is leather, latex or metal comes from the game's own tags, and from the names of
   things without a tag. Clothes from other addons may therefore not shine.
-- Speed on a good graphics card with ten people: about 1 ms more per frame with everything on,
-  and about 8 ms once when someone changes clothes.
+- Speed on a good graphics card with ten people: about 2 ms more per frame with everything on,
+  and about 12 ms once when someone changes clothes.
 - On a computer without a graphics card everything together is slow. Switch off "Sharper
   characters" first, it costs the most there.
 - Tested in Chromium only, with no other addons loaded.
@@ -70,10 +75,10 @@ A userscript has to be one file, so the modules in `src/` are put together into 
 ```
 src/
   main.js        starts everything, if this page is the game
-  settings.js    the switches, and where they are kept
+  settings.js    the switches and sliders, and where they are kept
   core/          sums and spare canvases; knows nothing of the rest
-  room/          reads the light of a room picture; glow, blur, dust, rain and snow
-  people/        lights somebody, finds what shines, shadows, movement
+  room/          reads the light of a room picture; its floor, glow, blur and weather
+  people/        lights somebody; shine, shadows, reflections, movement
   shaders/       the part that runs on the graphics card
   game/          the only place that steps into the game: hooks, this frame, settings page
 dist/            the finished plugin

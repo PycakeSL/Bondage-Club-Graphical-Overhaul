@@ -50,6 +50,23 @@ export async function run({ page, server, check, install }) {
       feet[0] = differ(f, g).y1;
     }
 
+    // How much of the sky the head hides grows with every breath, and not when people sway.
+    const breathe = (breath, pace) => {
+      Object.assign(BCGPlus.settings, { breath, pace });
+      snap(['motion']);
+      const heights = [];
+      for (let ms = 0; ms < 40_000; ms += 500) {
+        CurrentTime += 500;
+        DrawProcess(CurrentTime);
+        const { data } = MainCanvas.getImageData(150, 60, 200, 80);
+        heights.push(data.reduce((sum, v, i) => sum + (i % 4 === 2 ? v : 0), 0));
+      }
+      const [low, high] = [Math.min(...heights), Math.max(...heights)];
+      const up = heights.map((v) => v > (low + high) / 2);
+      return { size: high - low, breaths: up.filter((v, i) => i && v && !up[i - 1]).length };
+    };
+    const breathing = { calm: breathe(50, 6), strong: breathe(150, 15), none: breathe(0, 9) };
+
     // In a cage nothing moves, or the cage would breathe too.
     const C = ChatRoomCharacter[0],
       D = ChatRoomCharacter[1];
@@ -57,8 +74,19 @@ export async function run({ page, server, check, install }) {
     InventoryWear(D, 'Cage', 'ItemDevices');
     CharacterRefresh(C, false, false);
     CharacterRefresh(D, false, false);
-    return { moved, far, feet: feet[0], count };
+    return { moved, far, feet: feet[0], count, breathing };
   });
+  const { calm, strong, none } = seen.breathing;
+  check(
+    'the sliders set how often people breathe',
+    calm.breaths === 4 && strong.breaths === 10,
+    JSON.stringify(seen.breathing),
+  );
+  check(
+    'and how deep, down to not at all',
+    strong.size > calm.size * 1.8 && calm.size > none.size * 3,
+    JSON.stringify(seen.breathing),
+  );
   check('people breathe and sway', seen.moved.count > 5_000, JSON.stringify(seen));
   check(
     'they move only a little and their feet stay',

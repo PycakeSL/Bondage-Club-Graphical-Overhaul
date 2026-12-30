@@ -38,7 +38,9 @@ console.log(
           };
           step();
         });
-      const parts = Object.keys(BCGPlus.settings).filter((name) => name !== 'strength');
+      const parts = Object.keys(BCGPlus.settings).filter(
+        (name) => typeof BCGPlus.settings[name] === 'boolean',
+      );
       const set = (on) => {
         for (const name of parts) BCGPlus.settings[name] = on.includes(name);
       };

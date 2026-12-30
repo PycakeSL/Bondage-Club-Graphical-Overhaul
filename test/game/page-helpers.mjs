@@ -8,7 +8,8 @@ export function addHelpers() {
     for (const C of Character) C.BlinkFactor = 1e12; // nobody blinks between two pictures
     if (window.BCGPlus)
       for (const name in BCGPlus.settings)
-        if (name !== 'strength') BCGPlus.settings[name] = on === true || (on && on.includes(name));
+        if (typeof BCGPlus.settings[name] === 'boolean')
+          BCGPlus.settings[name] = on === true || (on && on.includes(name));
     DrawProcess(CurrentTime);
     DrawProcess(CurrentTime);
     return MainCanvas.getImageData(0, 0, 2000, 1000);

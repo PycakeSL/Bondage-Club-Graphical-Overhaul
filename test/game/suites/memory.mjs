@@ -30,7 +30,7 @@ export async function run({ page, server, check, install }) {
       CurrentTime += ms;
       CharacterLoadCanvas(C);
       snap(true);
-      return BCGPlus.materialsOf(C);
+      return BCGPlus.surfaceOf(C);
     };
     rebuild(0);
     rebuild(2500);
@@ -46,7 +46,7 @@ export async function run({ page, server, check, install }) {
     return {
       animated: a === b,
       same,
-      trousersOff: BCGPlus.materialsOf(C)
+      trousersOff: BCGPlus.surfaceOf(C)
         ?.getContext('2d')
         .getImageData(215, 580 + CanvasUpperOverflow, 1, 1).data[0],
     };

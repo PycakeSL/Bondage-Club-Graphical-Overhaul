@@ -123,8 +123,7 @@ export async function settle(page, server) {
         DrawLastCharacters.every((c) => !c.MustDraw) &&
         // The shine reads clothes from a store that only starts to load them when asked. Once
         // they are there, the game draws the character again.
-        (!window.BCGPlus ||
-          DrawLastCharacters.every((c) => BCGPlus.materialsOf(c) !== undefined)) &&
+        (!window.BCGPlus || DrawLastCharacters.every((c) => BCGPlus.surfaceOf(c) !== undefined)) &&
         [...DrawImageCache.cache.values()].every(({ state }) =>
           [CachedImageState.LOADED, CachedImageState.FAILED].includes(state),
         ) &&

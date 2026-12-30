@@ -1,9 +1,10 @@
 // Where the plugin steps into the game's drawing. Each function takes the arguments of the
 // game's function of that name, and `next`, which runs the game's own code.
-import { litCanvas } from '../people/lit.js';
+import { pictureOf } from '../people/lit.js';
 import { drawMoving } from '../people/movement.js';
 import { noteLayers, rebuild } from '../people/rebuild.js';
 import { recordOf } from '../people/record.js';
+import { drawReflections } from '../people/reflections.js';
 import { drawShadows } from '../people/shadows.js';
 import { drawAir } from '../room/air.js';
 import { drawBackdrop } from '../room/backdrop.js';
@@ -30,7 +31,11 @@ function DrawRoomBackground(args, next) {
     frame.backdrop = null;
   }
   if (!scene) return result;
-  if (settings.shadows && !scene.inverted) drawShadows(people, scene);
+  if (!scene.inverted) {
+    if (settings.shadows) drawShadows(people, scene);
+    // A shiny floor mirrors in the shade too.
+    if (settings.reflect && scene.floor) drawReflections(people, scene);
+  }
   if (scene.lived) drawAir(scene, false);
   return result;
 }
@@ -76,13 +81,7 @@ function drawPerson(C, args, next) {
   };
   arriving.rows.at(-1)?.people.push(place);
 
-  let canvas = source;
-  if (settings.light || settings.shine || settings.sharp) {
-    const where = { light: scene.lightX, person: x + options.Width / 2, width: scene.bounds.w };
-    canvas =
-      litCanvas(C, source, scene.light, where, options.Width / source.width, place.flipped) ??
-      source;
-  }
+  const canvas = pictureOf(place, source, scene);
   const smoothing = MainCanvas.imageSmoothingQuality;
   if (settings.sharp) MainCanvas.imageSmoothingQuality = 'high';
   try {
