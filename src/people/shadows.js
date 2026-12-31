@@ -1,28 +1,24 @@
 import { takeCanvas } from '../core/canvases.js';
 import { clamp } from '../core/maths.js';
+import { stage } from '../core/stage.js';
 import { strength } from '../settings.js';
 import { recordOf } from './record.js';
 
 const SMALL = 4; // shadows are soft, so a quarter of the size is plenty
 const outline = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
 
-/** The outline of a character as a soft shadow, and where it touches the ground. */
-export function shadowOf(C) {
-  const record = recordOf(C);
-  if (record.shadow !== undefined) return record.shadow;
-  const width = Math.ceil(C.Canvas.width / SMALL),
-    height = Math.ceil(C.Canvas.height / SMALL);
-  const ctx = outline;
-  ctx.canvas.width = width;
-  ctx.canvas.height = height;
-  ctx.drawImage(C.Canvas, 0, 0, width, height);
+/** Puts pictures together in a small size, and tells what is solid; null when it cannot be read. */
+function smallOf(pictures) {
+  const width = Math.ceil(pictures[0].width / SMALL),
+    height = Math.ceil(pictures[0].height / SMALL);
+  Object.assign(outline.canvas, { width, height });
+  for (const picture of pictures) outline.drawImage(picture, 0, 0, width, height);
   let alpha;
   try {
-    alpha = ctx.getImageData(0, 0, width, height).data;
+    alpha = outline.getImageData(0, 0, width, height).data;
   } catch {
-    return (record.shadow = null);
+    return null; // clothes from an addon that the browser does not let us read
   }
-
   const solid = (x, y) => alpha[(y * width + x) * 4 + 3] > 110;
   const rowUsed = (y) => {
     for (let x = 0; x < width; x++) if (solid(x, y)) return true;
@@ -32,7 +28,22 @@ export function shadowOf(C) {
     high = 0;
   while (low > 0 && !rowUsed(low)) low--;
   while (high < low && !rowUsed(high)) high++;
-  if (low <= high) return (record.shadow = null);
+  return low <= high ? null : { width, height, solid, low, high };
+}
+
+/** Between which rows pictures show something, or null when they show nothing. */
+export function rowsOf(pictures) {
+  const small = pictures.length ? smallOf(pictures) : null;
+  return small && { low: (small.low + 1) * SMALL, high: small.high * SMALL };
+}
+
+/** The outline of a character as a soft shadow, and where it touches the ground. */
+export function shadowOf(C) {
+  const record = recordOf(C);
+  if (record.shadow !== undefined) return record.shadow;
+  const small = smallOf([C.Canvas]);
+  if (!small) return (record.shadow = null);
+  const { width, height, solid, low, high } = small;
 
   // Everything within a hand's breadth of the lowest point rests on the ground.
   const touches = [];
@@ -51,7 +62,7 @@ export function shadowOf(C) {
   // Black, soft, and fading with the distance from the ground.
   const soft = takeCanvas(width, height).getContext('2d');
   soft.filter = 'blur(2.5px)';
-  soft.drawImage(ctx.canvas, 0, 0);
+  soft.drawImage(outline.canvas, 0, 0);
   soft.filter = 'none';
   soft.globalCompositeOperation = 'source-in';
   const fade = soft.createLinearGradient(0, high, 0, low);
@@ -83,8 +94,20 @@ const spot = (function () {
 })();
 
 function drawSpot(x, y, width, height, alpha) {
-  MainCanvas.globalAlpha = clamp(alpha, 0, 1);
-  MainCanvas.drawImage(spot, x - width / 2, y - height / 2, width, height);
+  stage.ctx.globalAlpha = clamp(alpha, 0, 1);
+  stage.ctx.drawImage(spot, x - width / 2, y - height / 2, width, height);
+}
+
+/** Where on the screen somebody can be seen: their middle, and half of how tall they are. */
+export function seenAt(place) {
+  const { C, x, y, width, height, from, rows, flipped } = place;
+  const shadow = C.Canvas && shadowOf(C);
+  const onScreen = (row) => {
+    const down = clamp((row - from) / rows, 0, 1) * height;
+    return flipped ? y + height - down : y + down;
+  };
+  const [one, other] = shadow ? [shadow.high, shadow.low].map(onScreen) : [y, y + height];
+  return { x: x + width / 2, y: (one + other) / 2, half: Math.abs(one - other) / 2 };
 }
 
 /** How far somebody's lowest point is above the floor, as a part of the picture's height. */
@@ -99,7 +122,7 @@ export function lowestOf(shadow, { y, height, from, rows, flipped }) {
 
 /** @param {{C: object, x: number, y: number, width: number, height: number, from: number, rows: number, flipped: boolean}} place */
 function drawShadow(place, scene) {
-  const { C, x, width } = place;
+  const { C, x, width, usual } = place;
   const shadow = C.Canvas && shadowOf(C);
   if (!shadow) return;
   const power = strength();
@@ -111,8 +134,8 @@ function drawShadow(place, scene) {
     drawSpot(
       x + width / 2,
       floor,
-      width * 0.6,
-      width * 0.13,
+      usual * 0.6,
+      usual * 0.13,
       (0.4 - clamp(raised, 0, 0.5) * 0.4) * power,
     );
     return;
@@ -126,17 +149,17 @@ function drawShadow(place, scene) {
 
   // The body's shadow lies on the floor, away from the light.
   const away = -clamp(((scene.lightX - (x + width / 2)) / scene.bounds.w) * 1.8, -1, 1) * 0.75;
-  MainCanvas.save();
-  MainCanvas.globalAlpha = clamp((0.2 + 0.4 * scene.light.key.strength) * power, 0, 0.8);
-  MainCanvas.transform(1, 0, -away, 0.24, x + middle * scale, ground);
-  MainCanvas.drawImage(
+  stage.ctx.save();
+  stage.ctx.globalAlpha = clamp((0.2 + 0.4 * scene.light.key.strength) * power, 0, 0.8);
+  stage.ctx.transform(1, 0, -away, 0.24, x + middle * scale, ground);
+  stage.ctx.drawImage(
     shadow.canvas,
     -middle * scale,
     -shadow.low * scale,
     width,
     C.Canvas.height * scale,
   );
-  MainCanvas.restore();
+  stage.ctx.restore();
 
   drawSpot(x + middle * scale, ground, (right - left + 130) * scale, 58 * scale, 0.5 * power);
   for (const [a, b] of touches)
@@ -147,7 +170,7 @@ function drawShadow(place, scene) {
       26 * scale,
       0.85 * power,
     );
-  MainCanvas.globalAlpha = 1;
+  stage.ctx.globalAlpha = 1;
 }
 
 /**
@@ -156,10 +179,10 @@ function drawShadow(place, scene) {
  */
 export function drawShadows(places, scene) {
   const { x, y, w, h } = scene.bounds;
-  MainCanvas.save();
-  MainCanvas.beginPath();
-  MainCanvas.rect(x, y, w, h);
-  MainCanvas.clip();
+  stage.ctx.save();
+  stage.ctx.beginPath();
+  stage.ctx.rect(x, y, w, h);
+  stage.ctx.clip();
   for (const place of places) drawShadow(place, scene);
-  MainCanvas.restore();
+  stage.ctx.restore();
 }

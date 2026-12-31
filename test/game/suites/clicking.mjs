@@ -2,16 +2,16 @@ import { enterRoom, settle } from '../game.mjs';
 
 export const name = 'clicking';
 
-export async function run({ page, server, check, store, install }) {
+export async function run({ page, check, store, install }) {
   await install();
-  await enterRoom(page, server, { people: 3, background: 'MainHall' });
+  await enterRoom(page, { people: 3, background: 'MainHall' });
   // Clicking someone, or yourself, opens them large. The effects stay on there.
   for (const [name, who] of [
     ['someone else', 1],
     ['yourself', 0],
   ]) {
     await page.evaluate((i) => ChatRoomFocusCharacter(ChatRoomCharacter[i]), who);
-    await settle(page, server);
+    await settle(page);
     const shot = await page.evaluate(() => {
       const off = snap(false),
         on = snap(true);
@@ -30,13 +30,20 @@ export async function run({ page, server, check, store, install }) {
         CharacterRefresh(C, false, false);
         DialogChangeFocusToGroup(C, 'ItemHead');
         DialogChangeMode('colorItem');
-        const during = [DialogMenuMode, differ(snap(false), snap(true), 0).count];
+        const during = [DialogMenuMode, differ(snap(false), snap(true)).count];
+        BCGPlus.settings.plainWardrobe = true;
+        during.push(differ(snap(false), snap(true), 0).count);
         DialogChangeMode('items');
-        return [...during, DialogMenuMode, differ(snap(false), snap(true)).count];
+        during.push(differ(snap(false), snap(true)).count);
+        BCGPlus.settings.plainWardrobe = false;
+        return during;
       });
       check(
-        'a colour picker shows true colours, and only while it is open',
-        picking[0] === 'colorItem' && picking[1] === 0 && picking[3] > 60_000,
+        'the wardrobe switch gives a colour picker true colours, and only while it is open',
+        picking[0] === 'colorItem' &&
+          picking[1] > 60_000 &&
+          picking[2] === 0 &&
+          picking[3] > 60_000,
         JSON.stringify(picking),
       );
     }

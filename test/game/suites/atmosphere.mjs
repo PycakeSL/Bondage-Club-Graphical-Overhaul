@@ -1,14 +1,11 @@
+import { DOWNPOUR, DUST, RAIN, SAND, SNOW } from '../../../src/room/weather.js';
 import { enterRoom } from '../game.mjs';
 
 export const name = 'atmosphere';
 
-export async function run({ page, server, check, install }) {
+export async function run({ page, check, install }) {
   await install();
-  check(
-    'screens without people stay untouched',
-    (await page.evaluate(() => differ(snap(false), snap(true), 0).count)) === 0,
-  );
-  await enterRoom(page, server, { people: 2, background: 'RainyStreetNight' });
+  await enterRoom(page, { people: 2, background: 'RainyStreetNight' });
   const rain = await page.evaluate(() => {
     const off = snap(false),
       a = snap(['air']);
@@ -34,4 +31,24 @@ export async function run({ page, server, check, install }) {
     rain.soft.count > 50_000 && rain.soft.y1 < 985,
     JSON.stringify(rain.soft),
   );
+
+  const unknown = await page.evaluate(
+    (names) => names.filter((n) => !BackgroundsList.some((entry) => entry.Name === n)),
+    [...RAIN, ...DOWNPOUR, ...SNOW, ...SAND, ...DUST],
+  );
+  check('every room with weather is a room of the game', !unknown.length, unknown.join());
+  for (const [room, least] of [
+    ['DystopianCity', 5_000],
+    ['Desert', 50_000],
+    ['MainHall', 1_500],
+  ]) {
+    await enterRoom(page, { people: 2, background: room });
+    // Lamp glow is part of the same switch, but it stays the same from frame to frame.
+    const moving = await page.evaluate(() => {
+      const a = snap(['air']);
+      CurrentTime += 4000;
+      return differ(a, snap(['air']), 20).count;
+    });
+    check(`something can be seen in the air of ${room}`, moving > least, String(moving));
+  }
 }

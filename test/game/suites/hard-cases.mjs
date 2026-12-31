@@ -4,7 +4,7 @@ export const name = 'hard cases';
 /** The plugin is there before the game starts, as it is for a player. */
 export const atStart = true;
 
-export async function run({ page, server, check, store }) {
+export async function run({ page, check, store }) {
   for (const [name, options] of [
     ['ten-people', { people: 10, background: 'NightClub' }],
     [
@@ -17,7 +17,7 @@ export async function run({ page, server, check, store }) {
     ],
     ['alone', { people: 1, background: 'CozyLivingRoom' }],
   ]) {
-    await enterRoom(page, server, options);
+    await enterRoom(page, options);
     const shot = await page.evaluate(() => {
       const off = snap(false),
         on = snap(true);

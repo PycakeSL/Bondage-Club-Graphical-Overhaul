@@ -2,9 +2,9 @@ import { enterRoom } from '../game.mjs';
 
 export const name = 'memory';
 
-export async function run({ page, server, check, install }) {
+export async function run({ page, check, install }) {
   await install();
-  await enterRoom(page, server, { people: 3, background: 'MainHall', shiny: true });
+  await enterRoom(page, { people: 3, background: 'MainHall', shiny: true });
   const made = await page.evaluate(async () => {
     let count = 0;
     const create = document.createElement;

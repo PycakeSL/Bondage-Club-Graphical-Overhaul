@@ -3,7 +3,7 @@ import { enterRoom } from '../game.mjs';
 
 export const name = 'reflections';
 
-export async function run({ page, server, check, install }) {
+export async function run({ page, check, install }) {
   await install();
   const unknown = await page.evaluate(
     (names) => names.filter((n) => !BackgroundsList.some((entry) => entry.Name === n)),
@@ -12,7 +12,7 @@ export async function run({ page, server, check, install }) {
   check('every floor in the list is a room of the game', !unknown.length, unknown.join());
 
   const change = () => page.evaluate(() => differ(snap(false), snap(['reflect']), 6));
-  await enterRoom(page, server, { people: 3, background: 'RainyStreetNight', shiny: true });
+  await enterRoom(page, { people: 3, background: 'RainyStreetNight', shiny: true });
   const wet = await change();
   // With three people the room picture ends at 917, and their feet are at about 880.
   check(
@@ -21,7 +21,7 @@ export async function run({ page, server, check, install }) {
     JSON.stringify(wet),
   );
 
-  await enterRoom(page, server, { people: 3, background: 'MainHall' });
+  await enterRoom(page, { people: 3, background: 'MainHall' });
   const hall = await page.evaluate(() => {
     const off = snap(false),
       on = snap(['reflect']);
@@ -40,7 +40,7 @@ export async function run({ page, server, check, install }) {
     JSON.stringify(hall),
   );
 
-  await enterRoom(page, server, { people: 3, background: 'Dungeon' });
+  await enterRoom(page, { people: 3, background: 'Dungeon' });
   const stone = await change();
   check('a dull floor mirrors nobody', stone.count === 0, JSON.stringify(stone));
 }

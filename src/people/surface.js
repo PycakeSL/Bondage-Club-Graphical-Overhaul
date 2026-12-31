@@ -2,6 +2,7 @@ import { giveBack, takeCanvas } from '../core/canvases.js';
 import { settings } from '../settings.js';
 import { drawDepth } from './depth.js';
 import { drawMaterials, materialFrom } from './materials.js';
+import { groupOf, listOf } from './placed.js';
 import { recordOf } from './record.js';
 
 const known = new Map();
@@ -10,13 +11,12 @@ const known = new Map();
 function pieceOf(C, url) {
   let piece = known.get(url);
   if (piece) return piece;
-  // Assets/Female3DCG/<group>/[pose/]<name>_<part>_<part>.png, or Override/<body>/<group>
-  const path = url.split('/');
-  const [name, ...parts] = path
+  const [name, ...parts] = url
+    .split('/')
     .at(-1)
     .replace(/\.png$/i, '')
     .split('_');
-  const group = path[2] === 'Override' ? path[4] : path[2];
+  const group = groupOf(url);
   const asset =
     AssetGet(C.AssetFamily, group, name) ??
     C.Appearance.find((item) => item.Asset.Name === name)?.Asset;
@@ -24,9 +24,36 @@ function pieceOf(C, url) {
     asset && !asset.Group.Name.startsWith('Hair')
       ? materialFrom(name, parts, asset.Fetish ?? [])
       : { gloss: 0, metal: 0 };
+  // Bright edges suit a buckle. On a whole cage they would look like neon tubes.
+  if (group === 'ItemDevices') material.metal *= 0.4;
   piece = { group, name, material };
   known.set(url, piece);
   return piece;
+}
+
+/**
+ * The pictures of these layers. Looking one up is slow, so it is done once for each. One that
+ * is still loading is left out: the game draws the character again when it is there.
+ */
+const loaded = (C, layers) =>
+  layers
+    .map((layer) =>
+      layer.url ? { ...layer, ...pieceOf(C, layer.url), image: DrawGetImage(layer.url) } : layer,
+    )
+    .filter((layer) => layer.clear || layer.image);
+
+/** Adds pictures to a map, each in its own colour. */
+function addTo(map, sheets) {
+  const { width, height } = map.canvas;
+  map.globalCompositeOperation = 'lighter';
+  for (const [colour, sheet] of sheets) {
+    sheet.globalCompositeOperation = 'source-in';
+    sheet.fillStyle = colour;
+    sheet.fillRect(0, 0, width, height);
+    map.drawImage(sheet.canvas, 0, 0, width, height);
+    giveBack(sheet.canvas);
+  }
+  return map.canvas;
 }
 
 /**
@@ -39,29 +66,42 @@ export function surfaceOf(C, flipped = false) {
   if (record.surface?.key === key) return record.surface.canvas;
   giveBack(record.surface?.canvas);
   const { width, height } = C.Canvas;
-  // Looking a picture up is slow, so it is done once for each. One that is still loading is
-  // left out: the game draws the character again when it is there.
-  const layers = record.layers
-    .map((layer) =>
-      layer.url ? { ...layer, ...pieceOf(C, layer.url), image: DrawGetImage(layer.url) } : layer,
-    )
-    .filter((layer) => layer.clear || layer.image);
+  const layers = loaded(C, record.layers);
   const sheets = settings.shine ? drawMaterials(layers, width, height) : [];
   if (settings.depth) sheets.push(['#00F', drawDepth(layers, width, height, flipped)]);
   let canvas = null;
   if (sheets.length) {
-    const all = takeCanvas(width, height).getContext('2d');
-    all.fillRect(0, 0, width, height);
-    all.globalCompositeOperation = 'lighter';
-    for (const [colour, sheet] of sheets) {
-      sheet.globalCompositeOperation = 'source-in';
-      sheet.fillStyle = colour;
-      sheet.fillRect(0, 0, width, height);
-      all.drawImage(sheet.canvas, 0, 0, width, height);
-      giveBack(sheet.canvas);
-    }
-    canvas = all.canvas;
+    const map = takeCanvas(width, height).getContext('2d');
+    map.fillRect(0, 0, width, height);
+    canvas = addTo(map, sheets);
   }
   record.surface = { key, canvas };
   return canvas;
+}
+
+/**
+ * The same map for one part of somebody in furniture. The shadows are those of everything
+ * together, but only the part itself shines: not what is behind a wire door on the door too.
+ */
+export function surfaceOfPart(C, flipped, part) {
+  const whole = surfaceOf(C, flipped);
+  if (!whole || !settings.shine) return whole;
+  const { kept, surface } = recordOf(C);
+  const { key } = surface;
+  if (part.surface?.key === key) return part.surface.canvas;
+  const list = kept && listOf(part.layers);
+  if (kept?.surfaces.get(list)?.key === key) {
+    part.surface = kept.surfaces.get(list);
+    kept.surfaces.delete(list);
+    return part.surface.canvas;
+  }
+  giveBack(part.surface?.canvas);
+  const { width, height } = whole;
+  const map = takeCanvas(width, height).getContext('2d');
+  map.drawImage(whole, 0, 0);
+  map.globalCompositeOperation = 'multiply';
+  map.fillStyle = '#00F';
+  map.fillRect(0, 0, width, height);
+  part.surface = { key, canvas: addTo(map, drawMaterials(loaded(C, part.layers), width, height)) };
+  return part.surface.canvas;
 }

@@ -1,4 +1,5 @@
 import { LINEAR, clamp, luma, smooth } from '../core/maths.js';
+import { stage } from '../core/stage.js';
 import { settings, strength } from '../settings.js';
 
 const extras = new Map(); // made once for each room picture
@@ -96,20 +97,20 @@ function veilOf(soft, image, bounds, from, to) {
 /** Goes right on top of the room picture, before the game darkens or tints it. */
 export function drawBackdrop({ url, image, scene: { light, bounds, air }, from, to }) {
   const { soft, glow, power } = extrasOf(url, image);
-  MainCanvas.save();
+  stage.ctx.save();
   if (settings.soft && soft && air.known) {
     const veil = veilOf(soft, image, bounds, from, to);
-    MainCanvas.drawImage(veil, bounds.x, bounds.y, bounds.w, bounds.h);
+    stage.ctx.drawImage(veil, bounds.x, bounds.y, bounds.w, bounds.h);
   }
   if (settings.air && glow) {
     const now = CurrentTime / 1000;
     const flame = light.key.colour[0] > light.key.colour[2] * 1.25 && !air.outdoors;
     const flicker = flame ? 0.86 + 0.08 * Math.sin(now * 7.1) + 0.06 * Math.sin(now * 12.7 + 1) : 1;
-    MainCanvas.beginPath();
-    MainCanvas.rect(bounds.x, bounds.y, bounds.w, bounds.h);
-    MainCanvas.clip();
-    MainCanvas.globalCompositeOperation = 'screen'; // never burns out
-    MainCanvas.globalAlpha = clamp(
+    stage.ctx.beginPath();
+    stage.ctx.rect(bounds.x, bounds.y, bounds.w, bounds.h);
+    stage.ctx.clip();
+    stage.ctx.globalCompositeOperation = 'screen'; // never burns out
+    stage.ctx.globalAlpha = clamp(
       0.8 *
         power *
         flicker *
@@ -120,8 +121,8 @@ export function drawBackdrop({ url, image, scene: { light, bounds, air }, from, 
       1,
     );
     const k = glow.width / image.width;
-    if (MainCanvas.globalAlpha > 0.01)
-      MainCanvas.drawImage(glow, from[0] * k, from[1] * k, from[2] * k, from[3] * k, ...to);
+    if (stage.ctx.globalAlpha > 0.01)
+      stage.ctx.drawImage(glow, from[0] * k, from[1] * k, from[2] * k, from[3] * k, ...to);
   }
-  MainCanvas.restore();
+  stage.ctx.restore();
 }

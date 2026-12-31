@@ -1,6 +1,6 @@
 {
   "name": "bondage-club-graphics-plus",
-  "version": "0.3.0",
+  "version": "0.4.1",
   "description": "Room lighting, shadows, reflections, shiny materials, gentle movement and atmosphere for Bondage Club.",
   "homepage": "https://github.com/PycakeSL/Bondage-Club-Graphics-Plus",
   "license": "GPL-3.0-only",
@@ -12,7 +12,7 @@
   },
   "scripts": {
     "build": "node tools/build.mjs",
-    "check": "prettier --check . && eslint . && node --test test/unit/*.test.mjs && node tools/build.mjs --check",
+    "check": "prettier --check . && eslint . && node --test test/unit/*.test.mjs && node tools/build.mjs --check && node tools/check-secrets.mjs",
     "format": "prettier --write .",
     "game": "node tools/get-game.mjs",
     "test:game": "node test/game/run.mjs",

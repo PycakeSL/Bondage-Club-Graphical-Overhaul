@@ -51,7 +51,7 @@ void main() {
 
 	vec2 broad = outward(30.0, 4.0);
 	float form = clamp(dot(broad, toLight), -1.0, 1.0);
-	float across = clamp((uv.x - 0.5) * 3.2, -1.0, 1.0) * toLight.x;
+	float across = clamp((uv.x - 0.5) / px.x / 156.0, -1.0, 1.0) * toLight.x; // a body is about that wide
 	float side = clamp(form * 0.8 + across * 0.6, -1.0, 1.0);
 	float rim = smoothstep(0.25, 0.95, dot(outward(7.0, 2.0), toLight));
 

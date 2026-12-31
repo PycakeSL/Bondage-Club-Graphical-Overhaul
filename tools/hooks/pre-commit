@@ -1,0 +1,4 @@
+#!/bin/sh
+# Stops a commit that carries something private. To switch it on, once for each copy of the
+# repository: git config core.hooksPath tools/hooks
+exec node tools/check-secrets.mjs --staged

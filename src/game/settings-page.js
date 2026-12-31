@@ -1,12 +1,14 @@
 // The page in the game: Preferences, Extensions, BCG+.
-import { drawAir } from '../room/air.js';
-import { PARTS, SLIDERS, STRENGTHS, save, settings } from '../settings.js';
+import { CHOICES, PARTS, SLIDERS, STRENGTHS, save, settings } from '../settings.js';
+import { drawInFront, inBox } from './draw-room.js';
 import { frame } from './frame.js';
 
 const EXIT = [1815, 75, 90, 90];
-const checkbox = (i) => [150, 155 + i * 58, 48, 48];
-const sliderY = (i) => 708 + i * 58;
-const strengthButton = (i) => [600 + i * 170, 814, 150, 56];
+const PREVIEW = { x: 1190, y: 200, w: 540, h: 740 };
+const SWITCHES = [...PARTS, ...CHOICES];
+const checkbox = (i) => [150, 140 + i * 52, 44, 44];
+const sliderY = (i) => 690 + i * 52;
+const strengthButton = (i) => [600 + i * 170, 824, 150, 56];
 const idOf = ({ name }) => `bcg-plus-${name}`;
 
 function placeSliders() {
@@ -20,9 +22,12 @@ function placeSliders() {
 function drawPreview() {
   frame.preview = true;
   try {
-    DrawRoomBackground('Backgrounds/RainyStreetNight.jpg', RectMakeRect(1190, 200, 540, 740));
-    DrawCharacter(Player, 1275, 205, 0.74, { drawName: false });
-    if (frame.scene?.lived) drawAir(frame.scene, true);
+    inBox(PREVIEW, () => {
+      const { x, y, w, h } = PREVIEW;
+      DrawRoomBackground('Backgrounds/RainyStreetNight.jpg', RectMakeRect(x, y, w, h));
+      DrawCharacter(Player, x + 85, y + 5, 0.74, { drawName: false });
+      drawInFront(frame.scene);
+    });
   } finally {
     frame.preview = false;
     frame.scene = null;
@@ -31,7 +36,7 @@ function drawPreview() {
 
 export const settingsPage = {
   Identifier: 'BCGPlus',
-  ButtonText: 'BCG+',
+  ButtonText: 'BCG+ Settings',
   Image: 'Icons/Light.png',
   load() {
     for (const slider of SLIDERS) {
@@ -48,18 +53,25 @@ export const settingsPage = {
   run() {
     const align = MainCanvas.textAlign;
     MainCanvas.textAlign = 'left';
-    DrawText('- Bondage Club Graphics+ -', 150, 115, 'Black', 'Gray');
-    PARTS.forEach(([name, text], i) => {
+    DrawText('- Bondage Club Graphics+ -', 150, 105, 'Black', 'Gray');
+    SWITCHES.forEach(([name, text], i) => {
       const [x, y, w, h] = checkbox(i);
-      DrawText(text, x + 75, y + h / 2 + 1, 'Black', 'Gray');
+      DrawText(text, x + 70, y + h / 2 + 1, 'Black', 'Gray');
       DrawButton(x, y, w, h, '', 'White', settings[name] ? 'Icons/Checked.png' : '');
     });
     SLIDERS.forEach(({ name, text, unit }, i) => {
-      DrawText(text, 150, sliderY(i), settings.motion ? 'Black' : 'Gray', 'Gray');
+      const idle = name !== 'volume' && !settings.motion;
+      DrawText(text, 150, sliderY(i), idle ? 'Gray' : 'Black', 'Gray');
       DrawText(`${settings[name]}${unit}`, 985, sliderY(i), 'Black', 'Gray');
     });
-    DrawText('Strength', 150, 842, 'Black', 'Gray');
-    DrawText('Only you see this. Blindfolds stay as dark as they were.', 150, 915, 'Black', 'Gray');
+    DrawText('Strength', 150, 852, 'Black', 'Gray');
+    DrawText(
+      'Only you see and hear this. Blindfolds hide as much as before.',
+      150,
+      925,
+      'Black',
+      'Gray',
+    );
     MainCanvas.textAlign = 'center';
     STRENGTHS.forEach(([text], i) =>
       DrawButton(...strengthButton(i), text, i === settings.strength ? '#8FD0F0' : 'White'),
@@ -73,7 +85,7 @@ export const settingsPage = {
       PreferenceSubscreenExtensionsExit();
       return;
     }
-    PARTS.forEach(([name], i) => {
+    SWITCHES.forEach(([name], i) => {
       if (MouseIn(...checkbox(i))) settings[name] = !settings[name];
     });
     STRENGTHS.forEach((_, i) => {

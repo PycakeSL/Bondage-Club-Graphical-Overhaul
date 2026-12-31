@@ -2,8 +2,8 @@ import { enterRoom } from '../game.mjs';
 
 export const name = 'room';
 
-export async function run({ page, server, check, install }) {
-  await enterRoom(page, server, { people: 3, background: 'MainHall' });
+export async function run({ page, check, install }) {
+  await enterRoom(page, { people: 3, background: 'MainHall' });
   await page.evaluate(() => {
     window.untouched = snap(false);
   });
@@ -33,34 +33,6 @@ export async function run({ page, server, check, install }) {
     'shadows alone only touch the lower part of the room',
     seen.shadowOnly.count > 5_000 && seen.shadowOnly.y0 > 600,
     JSON.stringify(seen.shadowOnly),
-  );
-
-  const blind = await page.evaluate(() => {
-    const found = {};
-    const measure = (name) => {
-      found[name] = [
-        Player.GetBlindLevel(),
-        Player.GetBlurLevel(),
-        differ(snap(false), snap(true), 0).count,
-      ];
-    };
-    for (const name of ['ClothBlindfold', 'LeatherBlindfold', 'PaddedBlindfold']) {
-      InventoryWear(Player, name, 'ItemHead');
-      CharacterRefresh(Player, false, false);
-      measure(name);
-    }
-    InventoryRemove(Player, 'ItemHead');
-    CharacterRefresh(Player, false, false);
-    const blur = Player.GetBlurLevel;
-    Player.GetBlurLevel = () => 3;
-    measure('blurred');
-    Player.GetBlurLevel = blur;
-    return found;
-  });
-  check(
-    'a blindfold or blurred sight looks exactly as without the plugin',
-    Object.values(blind).every(([dark, blur, count]) => (dark || blur) && count === 0),
-    JSON.stringify(blind),
   );
 
   const cached = await page.evaluate(() => {

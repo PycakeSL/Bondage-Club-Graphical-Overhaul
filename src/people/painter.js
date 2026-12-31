@@ -76,7 +76,8 @@ export function startPainter() {
 
 /**
  * Draws `source` into `target`: lit by `light`, with the `surface` of their clothes.
- * @param {{amount: number, shine: number, depth: number, crisp: number, zoom: number, flipped: boolean}} how
+ * @param {{amount: number, shine: number, depth: number, crisp: number, zoom: number, flipped: boolean, inside: boolean}} how
+ *   `inside` means in a box, where less light comes in, and from no clear side
  * @returns {boolean} whether it worked
  */
 export function paint(
@@ -85,7 +86,7 @@ export function paint(
   surface,
   light,
   toLight,
-  { amount, shine, depth, crisp, zoom, flipped },
+  { amount, shine, depth, crisp, zoom, flipped, inside },
 ) {
   if (!gl || gl.isContextLost()) return false;
   const { width, height } = source;
@@ -108,8 +109,9 @@ export function paint(
   gl.uniform3fv(where.bottom, light.bottom);
   gl.uniform3fv(where.key, light.key.colour);
   gl.uniform2fv(where.toLight, toLight);
-  gl.uniform1f(where.level, 0.3 + 0.76 * smooth(0, 0.62, Math.sqrt(light.level)));
-  gl.uniform1f(where.power, light.key.strength);
+  const level = 0.3 + 0.76 * smooth(0, 0.62, Math.sqrt(light.level));
+  gl.uniform1f(where.level, level * (inside ? 0.8 : 1));
+  gl.uniform1f(where.power, light.key.strength * (inside ? 0.6 : 1));
   gl.uniform1f(where.amount, amount);
   gl.uniform1f(where.flip, flipped ? 1 : 0);
   gl.uniform1f(where.shine, surface ? shine : 0);

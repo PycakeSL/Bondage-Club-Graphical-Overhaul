@@ -1,4 +1,5 @@
 import { takeCanvas } from '../core/canvases.js';
+import { drawPlaced } from './placed.js';
 
 const METAL_PART =
   /metal|steel|chain|buckle|(^|[^tp])ring|stud|lock|zip|rivet|bell|screw|spike|hook|clasp/i;
@@ -35,7 +36,8 @@ export function drawMaterials(layers, width, height) {
   if (first < 0) return [];
   const sheet = () => takeCanvas(width, height).getContext('2d');
   const sheets = { gloss: sheet(), metal: sheet() };
-  for (const { image, x, y, options, clear, material } of layers.slice(first)) {
+  for (const layer of layers.slice(first)) {
+    const { options, clear, material } = layer;
     for (const kind in sheets) {
       const map = sheets[kind];
       if (clear) {
@@ -43,10 +45,8 @@ export function drawMaterials(layers, width, height) {
         continue;
       }
       if (options.BlendingMode && options.BlendingMode !== 'source-over') continue; // only tints what is below
-      const plain = { ...options, HexColor: undefined };
-      DrawImageEx(image, map, x, y, { ...plain, BlendingMode: 'destination-out' });
-      if (material[kind])
-        DrawImageEx(image, map, x, y, { ...plain, Alpha: (options.Alpha ?? 1) * material[kind] });
+      drawPlaced(map, layer, { BlendingMode: 'destination-out' });
+      if (material[kind]) drawPlaced(map, layer, { Alpha: (options.Alpha ?? 1) * material[kind] });
     }
   }
   return [

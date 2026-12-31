@@ -1,15 +1,16 @@
 // Where the plugin steps into the game's drawing. Each function takes the arguments of the
 // game's function of that name, and `next`, which runs the game's own code.
-import { pictureOf } from '../people/lit.js';
-import { drawMoving } from '../people/movement.js';
+import { stage } from '../core/stage.js';
+import { pictureOf, picturesOf } from '../people/lit.js';
+import { drawSomebody } from '../people/movement.js';
+import { USUAL_WIDTH } from '../people/placed.js';
 import { noteLayers, rebuild } from '../people/rebuild.js';
-import { recordOf } from '../people/record.js';
-import { drawReflections } from '../people/reflections.js';
-import { drawShadows } from '../people/shadows.js';
-import { drawAir } from '../room/air.js';
-import { drawBackdrop } from '../room/backdrop.js';
+import { shadeAt } from '../room/darkness.js';
 import { settings } from '../settings.js';
+import { hearWeather } from '../sound/weather.js';
+import { drawBlindness, drawInFront, drawInRoom, isBlindnessDrawn } from './draw-room.js';
 import { enterScene, frame, startFrame } from './frame.js';
+import { drawPortrait } from './portrait.js';
 
 function DrawProcess(args, next) {
   startFrame();
@@ -17,6 +18,7 @@ function DrawProcess(args, next) {
     return next(args);
   } finally {
     frame.running = false;
+    hearWeather(frame.weather);
   }
 }
 
@@ -30,21 +32,29 @@ function DrawRoomBackground(args, next) {
   } finally {
     frame.backdrop = null;
   }
-  if (!scene) return result;
-  if (!scene.inverted) {
-    if (settings.shadows) drawShadows(people, scene);
-    // A shiny floor mirrors in the shade too.
-    if (settings.reflect && scene.floor) drawReflections(people, scene);
-  }
-  if (scene.lived) drawAir(scene, false);
+  if (scene) drawBlindness(scene, people);
   return result;
+}
+
+function InformationSheetRun(args, next) {
+  frame.portrait = !!frame.scene;
+  try {
+    return next(args);
+  } finally {
+    frame.portrait = false;
+  }
 }
 
 function DrawCharacter(args, next) {
   const before = frame.person;
-  frame.person = frame.scene ? args[0] : null;
-  try {
+  const canvas = args[4]?.destCanvas;
+  const draw = () => {
+    frame.person = frame.running && frame.scene ? args[0] : null;
     return next(args);
+  };
+  try {
+    if (frame.portrait && canvas) return drawPortrait(canvas, draw);
+    return draw();
   } finally {
     frame.person = before;
   }
@@ -52,68 +62,81 @@ function DrawCharacter(args, next) {
 
 /** Every picture passes here. Two kinds are ours: the room, and somebody's finished picture. */
 function DrawImageEx(args, next) {
-  const [source, canvas] = args;
-  if (canvas !== MainCanvas) return next(args);
+  const [source, ctx, , , options] = args;
   const { backdrop, person } = frame;
-  if (backdrop && source === backdrop.url) {
+  if (backdrop && ctx === stage.ctx && source === backdrop.url) {
     frame.backdrop = null;
     const result = next(args);
-    drawBackdrop(backdrop);
+    drawInRoom(backdrop);
     return result;
   }
-  if (person && (source === person.Canvas || source === person.CanvasBlink))
-    return drawPerson(person, args, next);
-  return next(args);
+  // Somebody else is on the game's spare canvas when your own eyes are covered.
+  const isPerson =
+    person?.Canvas &&
+    options?.SourcePos &&
+    [person.Canvas, person.CanvasBlink, TempCanvas.canvas].includes(source);
+  return isPerson ? drawPerson(person, args, next) : next(args);
+}
+
+const isBlinking = (C) => Math.round(CurrentTime / 400) % C.BlinkFactor === 0 && !CommonPhotoMode;
+
+/**
+ * The colours that the game has laid over somebody because your eyes are covered, and the
+ * dark edge that we lay over the room.
+ */
+function veilsNow({ x, width }, scene) {
+  const veils = Player.GetTints().map(({ r, g, b, a }) => `rgba(${r},${g},${b},${a})`);
+  if (Player.IsBlind())
+    veils.unshift(`rgba(0,0,0,${1 - Math.min(CharacterGetDarkFactor(Player) * 2, 1)})`);
+  const shade = isBlindnessDrawn(scene) ? shadeAt(scene, x + width / 2) : 0;
+  if (shade > 0) veils.push(`rgba(0,0,0,${shade})`);
+  return veils;
 }
 
 function drawPerson(C, args, next) {
-  const [source, , x, y, options] = args;
+  const [source, ctx, x, y, { Width, Height, SourcePos, Invert }] = args;
   const { scene, arriving } = frame;
   const place = {
     C,
     x,
     y,
-    width: options.Width,
-    height: options.Height,
-    from: options.SourcePos[1],
-    rows: options.SourcePos[3],
-    flipped: !!options.Invert,
+    width: Width,
+    height: Height,
+    /** How wide they are without the room that addons add at the sides. */
+    usual: (USUAL_WIDTH * Width) / source.width,
+    from: SourcePos[1],
+    rows: SourcePos[3],
+    flipped: !!Invert,
   };
-  arriving.rows.at(-1)?.people.push(place);
-
-  const canvas = pictureOf(place, source, scene);
-  const smoothing = MainCanvas.imageSmoothingQuality;
-  if (settings.sharp) MainCanvas.imageSmoothingQuality = 'high';
+  const veiled = source === TempCanvas.canvas;
+  const smoothing = ctx.imageSmoothingQuality;
+  if (settings.sharp) ctx.imageSmoothingQuality = 'high';
   try {
-    if (settings.motion) {
-      recordOf(C).shown = { canvas, place, time: CurrentTime };
-      if (drawMoving(C, canvas, place)) return true;
-    }
-    return next([canvas, ...args.slice(1)]);
+    // Small pictures in a list are drawn only now and then, so they cannot move.
+    if (ctx !== stage.ctx) return next(veiled ? args : [pictureOf(place, scene), ...args.slice(1)]);
+    arriving.rows.at(-1)?.people.push(place);
+    const closed = veiled ? isBlinking(C) : source === C.CanvasBlink;
+    const pictures = picturesOf(place, scene, source, closed, veiled ? veilsNow(place, scene) : []);
+    if (!settings.motion && pictures.length === 1)
+      return next([pictures[0].canvas, ...args.slice(1)]);
+    drawSomebody(C, pictures, place);
+    return true;
   } finally {
-    MainCanvas.imageSmoothingQuality = smoothing;
-  }
-}
-
-/** What is in the air in front of people comes after the last of them. */
-function drawNearAir(rows, width = Infinity) {
-  if (!frame.running) return;
-  for (const { scene } of rows) {
-    if (scene?.lived)
-      drawAir({ ...scene, bounds: { ...scene.bounds, w: Math.min(scene.bounds.w, width) } }, true);
+    ctx.imageSmoothingQuality = smoothing;
   }
 }
 
 function ChatRoomCharacterViewLoopCharacters(args, next) {
   const before = frame.arriving.rows.length;
   const result = next(args);
-  drawNearAir(frame.arriving.rows.slice(before));
+  // The game also goes through everybody when somebody clicks.
+  if (frame.running) for (const { scene } of frame.arriving.rows.slice(before)) drawInFront(scene);
   return result;
 }
 
 function DialogDraw(args, next) {
   const result = next(args);
-  drawNearAir(frame.arriving.rows, 1000); // the right half holds the buttons
+  for (const { scene } of frame.arriving.rows) drawInFront(scene, 1000); // the right half holds the buttons
   return result;
 }
 
@@ -128,6 +151,7 @@ function CharacterAppearanceBuildCanvas(args, next) {
 const HOOKS = {
   DrawProcess,
   DrawRoomBackground,
+  InformationSheetRun,
   DrawCharacter,
   DrawImageEx,
   ChatRoomCharacterViewLoopCharacters,

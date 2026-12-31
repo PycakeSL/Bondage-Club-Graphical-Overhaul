@@ -33,7 +33,7 @@ async function shoot(list) {
   await page.addScriptTag({ path: PLUGIN });
   for (const background of list) {
     const shiny = clothes === 'shiny';
-    await enterRoom(page, server, { people: Number(people), background, shiny });
+    await enterRoom(page, { people: Number(people), background, shiny });
     const picture = await page.evaluate(sideBySide);
     const file = `${PICTURES}/${background}.jpg`;
     await writeFile(file, Buffer.from(picture.split(',')[1], 'base64'));

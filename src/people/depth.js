@@ -1,5 +1,6 @@
 import { giveBack, takeCanvas } from '../core/canvases.js';
 import { clamp } from '../core/maths.js';
+import { drawPlaced, edgesOf } from './placed.js';
 
 const SIZE = 0.5; // shadows are soft, so half the size is plenty
 const SOFTER = 0.16; // and shrinking them once more is what makes them soft
@@ -43,12 +44,12 @@ function piecesOf(layers) {
 /** The part of a sheet that pictures cover, as x, y, width and height, with room for the shadow. */
 function areaOf(pictures, w, h) {
   let [left, top, right, bottom] = [w, h, 0, 0];
-  for (const { image, x, y, options } of pictures) {
-    if (options.Rotation) return [0, 0, w, h];
-    left = Math.min(left, x * SIZE);
-    top = Math.min(top, y * SIZE);
-    right = Math.max(right, (x + (options.Width ?? image.width)) * SIZE);
-    bottom = Math.max(bottom, (y + (options.Height ?? image.height)) * SIZE);
+  for (const picture of pictures) {
+    const edges = edgesOf(picture).map((edge) => edge * SIZE);
+    left = Math.min(left, edges[0]);
+    top = Math.min(top, edges[1]);
+    right = Math.max(right, edges[2]);
+    bottom = Math.max(bottom, edges[3]);
   }
   const room = 2 / SOFTER;
   const x = clamp(left - room, 0, w),
@@ -59,9 +60,10 @@ function areaOf(pictures, w, h) {
 /** Draws the pictures of a piece onto a sheet of the given size, or takes their shape out of it. */
 function stamp(sheet, size, pictures, BlendingMode = 'source-over') {
   sheet.setTransform(size, 0, 0, size, 0, 0);
-  for (const { image, x, y, options } of pictures) {
-    if (options.BlendingMode && options.BlendingMode !== 'source-over') continue; // only tints what is below
-    DrawImageEx(image, sheet, x, y, { ...options, HexColor: undefined, BlendingMode });
+  for (const picture of pictures) {
+    const own = picture.options.BlendingMode;
+    if (own && own !== 'source-over') continue; // only tints what is below
+    drawPlaced(sheet, picture, { BlendingMode });
   }
   sheet.setTransform(1, 0, 0, 1, 0, 0);
 }

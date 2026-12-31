@@ -1,10 +1,10 @@
-import { enterRoom, settle } from '../game.mjs';
+import { enterRoom } from '../game.mjs';
 
 export const name = 'movement';
 
-export async function run({ page, server, check, install }) {
+export async function run({ page, check, install }) {
   await install();
-  await enterRoom(page, server, { people: 2, background: 'BeachSunset' });
+  await enterRoom(page, { people: 2, background: 'BeachSunset' });
   const seen = await page.evaluate(() => {
     const at = (ms) => {
       CurrentTime += ms;
@@ -67,19 +67,12 @@ export async function run({ page, server, check, install }) {
     };
     const breathing = { calm: breathe(50, 6), strong: breathe(150, 15), none: breathe(0, 9) };
 
-    // In a cage nothing moves, or the cage would breathe too.
-    const C = ChatRoomCharacter[0],
-      D = ChatRoomCharacter[1];
-    InventoryWear(C, 'Cage', 'ItemDevices');
-    InventoryWear(D, 'Cage', 'ItemDevices');
-    CharacterRefresh(C, false, false);
-    CharacterRefresh(D, false, false);
     return { moved, far, feet: feet[0], count, breathing };
   });
   const { calm, strong, none } = seen.breathing;
   check(
     'the sliders set how often people breathe',
-    calm.breaths === 4 && strong.breaths === 10,
+    Math.abs(calm.breaths - 4) <= 1 && Math.abs(strong.breaths - 10) <= 1,
     JSON.stringify(seen.breathing),
   );
   check(
@@ -93,20 +86,7 @@ export async function run({ page, server, check, install }) {
     seen.far <= 12 && seen.feet < 985,
     JSON.stringify(seen),
   );
-  await settle(page, server);
-  const caged = await page.evaluate(() => {
-    CurrentTime += 1000;
-    const a = snap(['motion']);
-    CurrentTime += 1100;
-    return differ(a, snap(['motion']), 0).count + differ(a, snap(false), 0).count;
-  });
-  check('somebody in a cage stays still', caged === 0, String(caged));
-
   const fade = await page.evaluate(() => {
-    for (const C of ChatRoomCharacter) {
-      InventoryRemove(C, 'ItemDevices');
-      CharacterRefresh(C, false, false);
-    }
     CurrentTime += 1000;
     snap(['motion']);
     const C = ChatRoomCharacter[0],

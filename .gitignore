@@ -2,5 +2,7 @@ node_modules/
 # The copy of the game that the tests play in, its pictures, and pictures of test runs.
 .game/
 *.log
+# What tools/check-secrets.mjs must keep out of the repository, for example your name.
+.private-words
 .DS_Store
 Thumbs.db

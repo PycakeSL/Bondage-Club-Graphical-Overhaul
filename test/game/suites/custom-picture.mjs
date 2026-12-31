@@ -4,18 +4,18 @@ import { startServer } from '../server.mjs';
 
 export const name = 'custom picture';
 
-export async function run({ page, server, check, store, install }) {
+export async function run({ page, check, store, install }) {
   const elsewhere = await startServer(GAME);
   try {
     await page.unrouteAll();
     await install();
-    await enterRoom(page, server, { people: 2, background: 'MainHall' });
+    await enterRoom(page, { people: 2, background: 'MainHall' });
     await page.evaluate((url) => {
       Player.OnlineSettings.ShowRoomCustomization = ChatRoomCustomization.Always;
       ChatRoomData.Custom = { ImageURL: url };
       DrawProcess(CurrentTime);
     }, `${elsewhere.url}Backgrounds/BeachSunset.jpg`);
-    await settle(page, elsewhere);
+    await settle(page);
     const shot = await page.evaluate(() => {
       const off = snap(false),
         on = snap(true);

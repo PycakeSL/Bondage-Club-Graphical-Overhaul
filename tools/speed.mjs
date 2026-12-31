@@ -12,7 +12,7 @@ const { browser, page } = await openGame(server.url, {
 });
 await login(page);
 await page.addScriptTag({ path: PLUGIN });
-await enterRoom(page, server, { people: 10, background: 'MainHall', shiny: true });
+await enterRoom(page, { people: 10, background: 'MainHall', shiny: true });
 console.log(
   await page.evaluate(
     async (frames) => {

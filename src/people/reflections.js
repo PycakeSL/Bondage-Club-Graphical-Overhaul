@@ -1,4 +1,5 @@
 import { clamp } from '../core/maths.js';
+import { stage } from '../core/stage.js';
 import { settings, strength } from '../settings.js';
 import { pictureOf } from './lit.js';
 import { lowestOf, shadowOf } from './shadows.js';
@@ -10,7 +11,7 @@ const mirror = document.createElement('canvas').getContext('2d');
 
 /** Somebody upside down below their own feet, fading out towards us. */
 function drawReflection(place, scene) {
-  const { C, x, y, width, height, from, rows, flipped } = place;
+  const { C, x, y, width, usual, height, from, rows, flipped } = place;
   const body = C.Canvas && !flipped && shadowOf(C);
   if (!body) return;
   const { lowest, hanging } = lowestOf(body, place);
@@ -24,17 +25,7 @@ function drawReflection(place, scene) {
   const w = (mirror.canvas.width = Math.ceil(width / 2)),
     h = (mirror.canvas.height = Math.ceil(deep / 2));
   mirror.setTransform(0.5, 0, 0, -0.5 * SQUEEZE, 0, ((line - y) / 2) * SQUEEZE);
-  mirror.drawImage(
-    pictureOf(place, C.Canvas, scene),
-    0,
-    from,
-    C.Canvas.width,
-    rows,
-    0,
-    0,
-    width,
-    height,
-  );
+  mirror.drawImage(pictureOf(place, scene), 0, from, C.Canvas.width, rows, 0, 0, width, height);
   mirror.setTransform(1, 0, 0, 1, 0, 0);
   const fade = mirror.createLinearGradient(0, 0, 0, height * 0.045);
   fade.addColorStop(0, 'rgba(0,0,0,1)');
@@ -43,27 +34,18 @@ function drawReflection(place, scene) {
   mirror.fillStyle = fade;
   mirror.fillRect(0, 0, w, h);
 
-  MainCanvas.globalAlpha = clamp((floor.wet ? 0.75 : 0.6) * floor.shine * strength(), 0, 0.9);
+  stage.ctx.globalAlpha = clamp((floor.wet ? 0.75 : 0.6) * floor.shine * strength(), 0, 0.9);
   if (!floor.wet) {
-    MainCanvas.drawImage(mirror.canvas, x, line, width, deep);
+    stage.ctx.drawImage(mirror.canvas, x, line, width, deep);
     return;
   }
-  const now = settings.motion ? CurrentTime / 1000 : 0;
+  const now = settings.motion ? CurrentTime / 1000 : 0,
+    own = x + (width - usual) / 2; // everybody has their own ripples
   for (let row = 0; row < deep; row += ROW) {
-    const wave = Math.sin(row * 0.42 - now * 2.1) + 0.6 * Math.sin(row * 0.19 + now * 1.3 + x);
-    const shift = (wave * clamp(row / 30, 0.15, 1) * width) / 260;
+    const wave = Math.sin(row * 0.42 - now * 2.1) + 0.6 * Math.sin(row * 0.19 + now * 1.3 + own);
+    const shift = (wave * clamp(row / 30, 0.15, 1) * usual) / 260;
     const high = Math.min(ROW, deep - row);
-    MainCanvas.drawImage(
-      mirror.canvas,
-      0,
-      row / 2,
-      w,
-      high / 2,
-      x + shift,
-      line + row,
-      width,
-      high,
-    );
+    stage.ctx.drawImage(mirror.canvas, 0, row / 2, w, high / 2, x + shift, line + row, width, high);
   }
 }
 
@@ -71,13 +53,13 @@ function drawReflection(place, scene) {
 export function drawReflections(places, scene) {
   const { x, y, w, h } = scene.bounds;
   const { matte } = scene.floor;
-  MainCanvas.save();
-  MainCanvas.beginPath();
+  stage.ctx.save();
+  stage.ctx.beginPath();
   if (matte) {
-    MainCanvas.rect(x, y, clamp(matte[0] - x, 0, w), h);
-    MainCanvas.rect(clamp(matte[1], x, x + w), y, clamp(x + w - matte[1], 0, w), h);
-  } else MainCanvas.rect(x, y, w, h);
-  MainCanvas.clip();
+    stage.ctx.rect(x, y, clamp(matte[0] - x, 0, w), h);
+    stage.ctx.rect(clamp(matte[1], x, x + w), y, clamp(x + w - matte[1], 0, w), h);
+  } else stage.ctx.rect(x, y, w, h);
+  stage.ctx.clip();
   for (const place of places) drawReflection(place, scene);
-  MainCanvas.restore();
+  stage.ctx.restore();
 }

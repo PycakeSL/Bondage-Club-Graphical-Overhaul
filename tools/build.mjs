@@ -40,7 +40,7 @@ const header = [
 
 const { output } = await build({
   input: fileURLToPath(new URL('src/main.js', root)),
-  moduleTypes: { '.vert': 'text', '.frag': 'text' },
+  moduleTypes: { '.vert': 'text', '.frag': 'text', '.opus': 'base64' },
   output: { format: 'iife', minify: false },
   write: false,
   logLevel: 'warn',

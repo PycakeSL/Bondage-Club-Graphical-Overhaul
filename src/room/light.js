@@ -1,7 +1,8 @@
 import { analyse } from './analyse.js';
 
-const NEUTRAL = {
-  id: 'neutral',
+/** Even light from above, for people who are in no room, and for rooms we cannot read. */
+export const STUDIO = {
+  id: 'studio',
   level: 0.2,
   top: [1, 1, 1],
   bottom: [1, 1, 1],
@@ -34,7 +35,7 @@ export function lightOf(url, image, filter) {
     // A picture from another website: the browser does not let us read it. Its
     // canvas is spoiled for reading from now on, so it needs a fresh one.
     probe.canvas.width = PROBE.width;
-    light = NEUTRAL;
+    light = STUDIO;
   }
   if (rooms.size > 60) rooms.clear();
   rooms.set(id, light);

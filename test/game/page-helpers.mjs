@@ -8,12 +8,15 @@ export function addHelpers() {
     for (const C of Character) C.BlinkFactor = 1e12; // nobody blinks between two pictures
     if (window.BCGPlus)
       for (const name in BCGPlus.settings)
-        if (typeof BCGPlus.settings[name] === 'boolean')
+        if (typeof BCGPlus.settings[name] === 'boolean' && name !== 'plainWardrobe')
           BCGPlus.settings[name] = on === true || (on && on.includes(name));
     DrawProcess(CurrentTime);
     DrawProcess(CurrentTime);
     return MainCanvas.getImageData(0, 0, 2000, 1000);
   };
+  /** The part of a character's picture that the game itself uses, also when it is wider. */
+  window.partOf = (canvas, x, y, w, h) =>
+    canvas.getContext('2d').getImageData(x + (Player.Canvas.width - 500) / 2, y, w, h).data;
   /** How many pixels differ, and between which columns and rows. */
   window.differ = (a, b, limit = 2) => {
     let count = 0,

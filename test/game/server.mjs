@@ -30,6 +30,14 @@ const FAKE_SOCKET = `window.io = () => {
 	return (window.fakeSocket = socket);
 };`;
 
+/** The header with which every window of the game says which one it is. */
+export const WINDOW = 'x-window';
+const answering = new Set();
+
+/** What a window has asked for and not got yet. */
+export const openRequests = (window) =>
+  [...answering].filter((open) => open.window === window).map(({ path }) => path);
+
 export async function startServer({ game, cache, port = 0 }) {
   const running = new Map();
   let active = 0;
@@ -92,12 +100,16 @@ export async function startServer({ game, cache, port = 0 }) {
         path,
         load(path).finally(() => running.delete(path)),
       );
+    const open = { window: request.headers[WINDOW], path };
+    answering.add(open);
     const body = await running.get(path);
+    answering.delete(open);
     if (!body) return response.writeHead(404).end();
     response
       .writeHead(200, {
         'content-type': TYPES[extname(path)] ?? 'application/octet-stream',
         'access-control-allow-origin': '*',
+        'access-control-allow-headers': WINDOW,
       })
       .end(body);
   });
@@ -105,7 +117,6 @@ export async function startServer({ game, cache, port = 0 }) {
   return {
     url: `http://127.0.0.1:${server.address().port}/`,
     fetched,
-    busy: () => running.size > 0,
     close: () => server.close(),
   };
 }
