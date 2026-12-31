@@ -33,14 +33,39 @@ function pieceOf(C, url) {
 
 /**
  * The pictures of these layers. Looking one up is slow, so it is done once for each. One that
- * is still loading is left out: the game draws the character again when it is there.
+ * is still loading is left out, and its address goes to `late`.
  */
-const loaded = (C, layers) =>
-  layers
-    .map((layer) =>
-      layer.url ? { ...layer, ...pieceOf(C, layer.url), image: DrawGetImage(layer.url) } : layer,
-    )
-    .filter((layer) => layer.clear || layer.image);
+function loaded(C, layers, late) {
+  const there = [];
+  for (const layer of layers) {
+    if (layer.clear) {
+      there.push(layer);
+      continue;
+    }
+    const image = DrawGetImage(layer.url);
+    if (image) there.push({ ...layer, ...pieceOf(C, layer.url), image });
+    else late.push(layer.url);
+  }
+  return there;
+}
+
+/**
+ * The game draws somebody again when a picture of their clothes arrives, but not for their
+ * arms and hands. So we look for those, and throw away what was made without them.
+ */
+export function lookForLate(C) {
+  const record = recordOf(C);
+  if (!record.late.some((url) => DrawGetImage(url))) return;
+  record.late = [];
+  const parts = record.apart?.parts ?? [];
+  const kept = record.kept?.surfaces;
+  const made = [record, ...parts].map(({ surface }) => surface);
+  for (const surface of [...made, ...(kept?.values() ?? [])]) giveBack(surface?.canvas);
+  record.surface = null;
+  for (const part of parts) part.surface = null;
+  kept?.clear();
+  for (const picture of record.lit) picture.key = null;
+}
 
 /** Adds pictures to a map, each in its own colour. */
 function addTo(map, sheets) {
@@ -66,7 +91,7 @@ export function surfaceOf(C, flipped = false) {
   if (record.surface?.key === key) return record.surface.canvas;
   giveBack(record.surface?.canvas);
   const { width, height } = C.Canvas;
-  const layers = loaded(C, record.layers);
+  const layers = loaded(C, record.layers, record.late);
   const sheets = settings.shine ? drawMaterials(layers, width, height) : [];
   if (settings.depth) sheets.push(['#00F', drawDepth(layers, width, height, flipped)]);
   let canvas = null;
@@ -102,6 +127,9 @@ export function surfaceOfPart(C, flipped, part) {
   map.globalCompositeOperation = 'multiply';
   map.fillStyle = '#00F';
   map.fillRect(0, 0, width, height);
-  part.surface = { key, canvas: addTo(map, drawMaterials(loaded(C, part.layers), width, height)) };
+  part.surface = {
+    key,
+    canvas: addTo(map, drawMaterials(loaded(C, part.layers, []), width, height)),
+  };
   return part.surface.canvas;
 }

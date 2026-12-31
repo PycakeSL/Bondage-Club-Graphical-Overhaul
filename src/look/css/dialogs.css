@@ -1,0 +1,208 @@
+/* What opens next to somebody who was clicked, and everything that pops up. */
+
+.dialog-status,
+.dialog-crafted-info,
+#dialog-owner-rules-grid {
+  color: var(--bcgo-ink);
+}
+
+/* What can be said or done: a list of words */
+.dialog-dialog-button {
+  --light: var(--bcgo-glow-row);
+  --reach-x: 0.8em;
+  --reach-y: 0px;
+  text-align: left;
+}
+
+/* Pictures of faces are black lines, except for a few red signs. */
+:is(.dialog-expression-grid, #dialog-expression-menu-left) .button-image {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/* Things to choose from: a picture in soft grey light, with its name under it */
+.dialog-grid-button:has(.button-image):not(
+    .dialog-dialog-button,
+    .dialog-expression-grid .dialog-grid-button
+  ) {
+  --plate: #9aa2b8;
+  --light: linear-gradient(var(--plate), var(--plate));
+  --light-at-rest: 1;
+
+  &::before {
+    inset: 0 0 13%;
+    mask:
+      linear-gradient(90deg, transparent, #000 13%, #000 87%, transparent),
+      linear-gradient(transparent, #000 13%, #000 87%, transparent);
+    mask-composite: intersect;
+    transition: none;
+  }
+
+  /* The soft light, around the picture */
+  &::after {
+    background: var(--bcgo-glow);
+    content: '';
+    inset: -16% -26%;
+    opacity: 0;
+    pointer-events: none;
+    position: absolute;
+    transition: opacity 0.16s;
+    z-index: -2;
+  }
+
+  &[aria-checked='true'] {
+    --plate: #b3a6ea;
+
+    &::after {
+      opacity: 0.8;
+    }
+  }
+
+  &[aria-disabled='true']::before,
+  &:disabled::before {
+    opacity: 0.55;
+  }
+
+  > .button-label {
+    background: linear-gradient(transparent, rgb(9 11 20 / 72%) 34%) !important;
+    bottom: 0;
+    box-sizing: border-box;
+    left: 0;
+    padding: 0.55em 0.2em 0.25em;
+    width: 100%;
+  }
+}
+
+@media (hover: hover) {
+  .dialog-grid-button:hover:not(:disabled, [aria-disabled='true'])::after {
+    opacity: 1 !important;
+  }
+}
+
+.dialog-grid-button[data-craft] > .button-label {
+  color: var(--bcgo-amber);
+}
+
+.dialog-grid-button.dialog-grid-button[data-permission='Favorite']:has(.button-image) {
+  --plate: #83c9ad;
+}
+
+.dialog-grid-button.dialog-grid-button[data-permission='Limited']:has(.button-image) {
+  --plate: #dba56b;
+}
+
+.dialog-grid-button.dialog-grid-button[data-permission='Block']:has(.button-image) {
+  --plate: #d47f86;
+}
+
+/* The parts of somebody that can be clicked: a small ring for each */
+
+.dialog-focus-grid [role='radiogroup'] {
+  border: 0;
+}
+
+.dialog-focus-grid [role='radio'] {
+  --ring: rgb(238 241 251 / 55%);
+  background: radial-gradient(
+    circle closest-side,
+    transparent 0.09em,
+    var(--ring) 0.11em 0.15em,
+    transparent 0.18em
+  );
+  border: 0;
+}
+
+.dialog-focus-grid [role='radio'][data-blocked] {
+  --ring: rgb(252 165 165 / 85%);
+}
+
+.dialog-focus-grid [role='radio'][data-equipped] {
+  --ring: rgb(252 211 77 / 85%);
+}
+
+.dialog-focus-grid [role='radio']:hover,
+.dialog-focus-grid [role='radio'][aria-checked='true'] {
+  background: var(--bcgo-glow);
+  border: 0;
+}
+
+/* Small menus of the right mouse button */
+
+.contextual-menu,
+.contextual-menu[data-colortheme^='dark'],
+.contextual-menu[data-colortheme^='dark'] .contextual-menu {
+  background: rgb(11 13 23 / 96%);
+  border: 0;
+  border-radius: 0.8em;
+  box-shadow: 0 0 1.6em 0.9em rgb(11 13 23 / 96%);
+  color: var(--bcgo-ink);
+}
+
+.contextual-menu .contextual-menu-item:hover:not([disabled], [aria-disabled='true']),
+.contextual-menu[data-colortheme^='dark']
+  .contextual-menu-item:hover:not([disabled], [aria-disabled='true']) {
+  background: var(--bcgo-glow-row);
+}
+
+.contextual-menu-section {
+  color: var(--bcgo-muted);
+}
+
+.contextual-menu .contextual-menu-separator {
+  background: linear-gradient(90deg, rgb(238 241 251 / 24%), transparent) !important;
+}
+
+/* Notices at the top left */
+
+.toast-container {
+  --accent-error: var(--bcgo-danger);
+  --accent-info: #8fc2ff;
+  --accent-success: var(--bcgo-success);
+  --accent-warning: var(--bcgo-amber);
+  --bg-error: linear-gradient(90deg, rgb(9 11 20 / 95%) 70%, rgb(9 11 20 / 60%));
+  --bg-info: linear-gradient(90deg, rgb(9 11 20 / 95%) 70%, rgb(9 11 20 / 60%));
+  --bg-success: linear-gradient(90deg, rgb(9 11 20 / 95%) 70%, rgb(9 11 20 / 60%));
+  --bg-warning: linear-gradient(90deg, rgb(9 11 20 / 95%) 70%, rgb(9 11 20 / 60%));
+}
+
+.toast {
+  border: 0;
+  border-left: 0.12em solid var(--accent-color);
+  border-radius: 0;
+  box-shadow: 0 0 1.4em 0.5em rgb(9 11 20 / 55%);
+  color: var(--bcgo-ink);
+}
+
+.toast-title {
+  color: var(--accent-color);
+}
+
+.toast .progress-bar {
+  accent-color: var(--accent-color);
+  background: transparent;
+  color: var(--accent-color);
+  opacity: 0.6;
+}
+
+.toast .progress-bar::-webkit-progress-bar {
+  background: transparent;
+}
+
+.toast .progress-bar::-webkit-progress-value {
+  background: var(--accent-color);
+}
+
+.toast .progress-bar::-moz-progress-bar {
+  background: var(--accent-color);
+}
+
+.bc-fullscreen-button {
+  background: none;
+  border: 0;
+  filter: drop-shadow(0 0 0.3em rgb(9 11 20 / 90%));
+}
+
+.screen-loading {
+  background: #0b0d17;
+  color: var(--bcgo-ink);
+  text-shadow: none;
+}

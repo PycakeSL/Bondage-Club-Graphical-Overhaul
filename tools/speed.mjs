@@ -38,16 +38,17 @@ console.log(
           };
           step();
         });
-      const parts = Object.keys(BCGPlus.settings).filter(
-        (name) => typeof BCGPlus.settings[name] === 'boolean',
+      const parts = Object.keys(BCGO.settings).filter(
+        (name) => typeof BCGO.settings[name] === 'boolean',
       );
       const set = (on) => {
-        for (const name of parts) BCGPlus.settings[name] = on.includes(name);
+        for (const name of parts) BCGO.settings[name] = on.includes(name);
       };
       const rounds = {
         nothing: [],
         ...Object.fromEntries(parts.map((name) => [name, []])),
         everything: [],
+        'everything, in the new look': [],
         'nothing, one person changing clothes': [],
         'everything, one person changing clothes': [],
         'nothing, animated clothes': [],
@@ -55,7 +56,9 @@ console.log(
       };
       for (let round = 0; round < (frames < 20 ? 1 : 3); round++)
         for (const name in rounds) {
-          set(name.startsWith('everything') ? parts : [name]);
+          if (name.includes('look')) set(name === 'look' ? ['look'] : parts);
+          else
+            set(name.startsWith('everything') ? parts.filter((part) => part !== 'look') : [name]);
           for (const C of ChatRoomCharacter) C.HasScriptedAssets = name.includes('animated');
           if (name.includes('animated'))
             for (let i = 0; i < 4; i++) {

@@ -7,7 +7,7 @@ export async function run({ page, check, install }) {
   await enterRoom(page, { people: 3, background: 'MainHall', shiny: true });
   const seen = await page.evaluate(() => {
     const share = (C, x, y, w, h) => {
-      const map = BCGPlus.surfaceOf(C);
+      const map = BCGO.surfaceOf(C);
       if (!map) return null;
       const d = partOf(map, x, y + CanvasUpperOverflow, w, h);
       let gloss = 0,
@@ -46,7 +46,7 @@ export async function run({ page, check, install }) {
   });
   await settle(page);
   const covered = await page.evaluate(() => {
-    const map = BCGPlus.surfaceOf(ChatRoomCharacter[0]);
+    const map = BCGO.surfaceOf(ChatRoomCharacter[0]);
     const at = (x, y) => partOf(map, x, y + CanvasUpperOverflow, 1, 1)[0];
     return { sweater: at(250, 300), jeans: at(205, 600) };
   });
@@ -58,6 +58,6 @@ export async function run({ page, check, install }) {
   await enterRoom(page, { people: 2, background: 'MainHall' });
   check(
     'nobody shines without shiny clothes',
-    await page.evaluate(() => BCGPlus.surfaceOf(ChatRoomCharacter[1]) === null),
+    await page.evaluate(() => BCGO.surfaceOf(ChatRoomCharacter[1]) === null),
   );
 }

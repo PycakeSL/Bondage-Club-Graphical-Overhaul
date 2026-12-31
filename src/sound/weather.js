@@ -107,7 +107,7 @@ function start(kind) {
   playing.set(kind, bed);
   new Promise((done) => done(KINDS[kind](bed.volume))).then(
     (change) => (bed.change = change),
-    (error) => console.warn('BCG+: this browser cannot play the weather.', error),
+    (error) => console.warn('BCGO: this browser cannot play the weather.', error),
   );
 }
 
@@ -127,7 +127,7 @@ function open() {
     audio = new AudioContext();
   } catch (error) {
     broken = true;
-    console.warn('BCG+: there is no sound here.', error);
+    console.warn('BCGO: there is no sound here.', error);
     return false;
   }
   ears = Object.assign(audio.createBiquadFilter(), { type: 'lowpass' });

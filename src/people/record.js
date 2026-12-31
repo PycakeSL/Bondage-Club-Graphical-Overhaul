@@ -6,6 +6,7 @@
  * `shadow`    their outline as a shadow (people/shadows.js)
  * `layers`    the clothes the game drew, in order
  * `surface`   the map of what shines and what is in the shade (people/surface.js)
+ * `late`      addresses of pictures that were still missing for that map
  * `look`      what they wear, `since` when, and when it was last `measured`
  * `shown`     what was drawn last, and where
  * `fade`      the pictures that are fading out (people/movement.js)
@@ -17,6 +18,7 @@ const newRecord = () => ({
   shadow: undefined,
   layers: [],
   surface: null,
+  late: [],
   look: '',
   since: 0,
   measured: 0,

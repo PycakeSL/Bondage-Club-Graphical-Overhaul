@@ -3,13 +3,14 @@
  * Two frames in one go: shadows use the places of the frame before.
  */
 export function addHelpers() {
+  const apart = ['look', 'plainWardrobe']; // these are not parts of the picture's light
   /** `on` is true for everything, false for nothing, or the names of the parts to switch on. */
   window.snap = (on) => {
     for (const C of Character) C.BlinkFactor = 1e12; // nobody blinks between two pictures
-    if (window.BCGPlus)
-      for (const name in BCGPlus.settings)
-        if (typeof BCGPlus.settings[name] === 'boolean' && name !== 'plainWardrobe')
-          BCGPlus.settings[name] = on === true || (on && on.includes(name));
+    if (window.BCGO)
+      for (const name in BCGO.settings)
+        if (typeof BCGO.settings[name] === 'boolean' && !apart.includes(name))
+          BCGO.settings[name] = on === true || (on && on.includes(name));
     DrawProcess(CurrentTime);
     DrawProcess(CurrentTime);
     return MainCanvas.getImageData(0, 0, 2000, 1000);

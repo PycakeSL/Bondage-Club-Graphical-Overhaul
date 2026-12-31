@@ -13,31 +13,41 @@ const FURNITURE = [
   ['TestCrate', 'AllFours'],
 ];
 
-export async function run({ page, check, store, install }) {
+/** Somebody alone on a beach. */
+async function start({ page, install }) {
   await install();
   await enterRoom(page, { people: 1, background: 'BeachSunset', shiny: true });
   await addCrates(page);
   await page.evaluate(() => {
     window.alone = snap(false);
   });
-  for (const [thing, pose] of FURNITURE) {
-    await page.evaluate(
-      ([thing, pose]) => {
-        InventoryRemove(Player, 'ItemDevices');
-        InventoryWear(Player, thing, 'ItemDevices');
-        if (pose) PoseSetActive(Player, pose);
-        CharacterRefresh(Player, false, false);
-      },
-      [thing, pose],
-    );
-    await settle(page);
+}
+
+async function getIn(page, thing, pose) {
+  await page.evaluate(
+    ([thing, pose]) => {
+      InventoryRemove(Player, 'ItemDevices');
+      InventoryWear(Player, thing, 'ItemDevices');
+      if (pose) PoseSetActive(Player, pose);
+      CharacterRefresh(Player, false, false);
+    },
+    [thing, pose],
+  );
+  await settle(page);
+}
+
+const lookAt = (furniture) => async (tools) => {
+  const { page, check, store } = tools;
+  await start(tools);
+  for (const [thing, pose] of furniture) {
+    await getIn(page, thing, pose);
     const seen = await page.evaluate(() => {
       // Furniture is what the game draws differently with it, and what does not move with a breath.
-      Object.assign(BCGPlus.settings, { breath: 0, pace: 9 });
+      Object.assign(BCGO.settings, { breath: 0, pace: 9 });
       CurrentTime += 1000;
       const off = snap(false),
         still = snap(['motion']);
-      BCGPlus.settings.breath = 150;
+      BCGO.settings.breath = 150;
       const frames = [0, 1700, 1700, 1700].map((ms) => {
         CurrentTime += ms;
         return snap(['motion']);
@@ -78,6 +88,12 @@ export async function run({ page, check, store, install }) {
     );
     check(`${thing}: has the light of the room`, seen.lit > 40_000, JSON.stringify(seen.lit));
   }
+};
+
+async function lookIntoCrates(tools) {
+  const { page, check, store } = tools;
+  await start(tools);
+  await getIn(page, 'TestCrate', 'AllFours');
   // What is behind a half see-through door shines half as much, and the door itself does not.
   const shone = {};
   for (const thing of ['TestCrate', 'GlassCrate']) {
@@ -109,7 +125,7 @@ export async function run({ page, check, store, install }) {
     const crate = InventoryGet(Player, 'ItemDevices');
     crate.Property = { ...crate.Property, Effect: ['Enclose', 'BlindHeavy', 'Freeze'] };
     CharacterRefresh(Player, false, false);
-    BCGPlus.settings.breath = 150;
+    BCGO.settings.breath = 150;
     snap(true);
     CurrentTime += 1000;
     const a = snap(true);
@@ -151,7 +167,7 @@ export async function run({ page, check, store, install }) {
     const crate = InventoryGet(Player, 'ItemDevices');
     crate.Property = { ...crate.Property, Effect: [] };
     CharacterRefresh(Player, false, false);
-    BCGPlus.settings.breath = 150;
+    BCGO.settings.breath = 150;
     const start = CurrentTime + 1000;
     const breathe = () =>
       [0, 1700, 3400, 5100].map((ms) => {
@@ -201,7 +217,12 @@ export async function run({ page, check, store, install }) {
     return differ(alone, snap(false), 12).count;
   });
   check('out of the furniture everything is as it was', out < 100, String(out));
+}
 
+async function blink(tools) {
+  const { page, check } = tools;
+  await start(tools);
+  await page.evaluate(() => Object.assign(BCGO.settings, { breath: 150, pace: 9 }));
   // Clothes that blink are put together again all the time, and most of the work is kept.
   const blinking = await page.evaluate(() => {
     InventoryWear(Player, 'Cage', 'ItemDevices');
@@ -257,3 +278,11 @@ export async function run({ page, check, store, install }) {
   });
   check('rebuilding somebody in a cage needs no new canvases', made === 0, String(made));
 }
+
+export const parts = {
+  'cage and box': lookAt(FURNITURE.slice(0, 2)),
+  'locker and cross': lookAt(FURNITURE.slice(2, 4)),
+  'on all fours': lookAt(FURNITURE.slice(4)),
+  'in a crate': lookIntoCrates,
+  'blinking clothes': blink,
+};

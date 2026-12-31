@@ -2,9 +2,14 @@ import { enterRoom } from '../game.mjs';
 
 export const name = 'movement';
 
-export async function run({ page, check, install }) {
+async function start({ page, install }) {
   await install();
   await enterRoom(page, { people: 2, background: 'BeachSunset' });
+}
+
+async function sway(tools) {
+  const { page, check } = tools;
+  await start(tools);
   const seen = await page.evaluate(() => {
     const at = (ms) => {
       CurrentTime += ms;
@@ -50,36 +55,8 @@ export async function run({ page, check, install }) {
       feet[0] = differ(f, g).y1;
     }
 
-    // How much of the sky the head hides grows with every breath, and not when people sway.
-    const breathe = (breath, pace) => {
-      Object.assign(BCGPlus.settings, { breath, pace });
-      snap(['motion']);
-      const heights = [];
-      for (let ms = 0; ms < 40_000; ms += 500) {
-        CurrentTime += 500;
-        DrawProcess(CurrentTime);
-        const { data } = MainCanvas.getImageData(150, 60, 200, 80);
-        heights.push(data.reduce((sum, v, i) => sum + (i % 4 === 2 ? v : 0), 0));
-      }
-      const [low, high] = [Math.min(...heights), Math.max(...heights)];
-      const up = heights.map((v) => v > (low + high) / 2);
-      return { size: high - low, breaths: up.filter((v, i) => i && v && !up[i - 1]).length };
-    };
-    const breathing = { calm: breathe(50, 6), strong: breathe(150, 15), none: breathe(0, 9) };
-
-    return { moved, far, feet: feet[0], count, breathing };
+    return { moved, far, feet: feet[0], count };
   });
-  const { calm, strong, none } = seen.breathing;
-  check(
-    'the sliders set how often people breathe',
-    Math.abs(calm.breaths - 4) <= 1 && Math.abs(strong.breaths - 10) <= 1,
-    JSON.stringify(seen.breathing),
-  );
-  check(
-    'and how deep, down to not at all',
-    strong.size > calm.size * 1.8 && calm.size > none.size * 3,
-    JSON.stringify(seen.breathing),
-  );
   check('people breathe and sway', seen.moved.count > 5_000, JSON.stringify(seen));
   check(
     'they move only a little and their feet stay',
@@ -87,6 +64,7 @@ export async function run({ page, check, install }) {
     JSON.stringify(seen),
   );
   const fade = await page.evaluate(() => {
+    Object.assign(BCGO.settings, { breath: 0, pace: 9 });
     CurrentTime += 1000;
     snap(['motion']);
     const C = ChatRoomCharacter[0],
@@ -118,3 +96,39 @@ export async function run({ page, check, install }) {
     JSON.stringify(fade),
   );
 }
+
+async function breathe(tools) {
+  const { page, check } = tools;
+  await start(tools);
+  const seen = await page.evaluate(() => {
+    // How much of the sky the head hides grows with every breath, and not when people sway.
+    const breathe = (breath, pace) => {
+      Object.assign(BCGO.settings, { breath, pace });
+      snap(['motion']);
+      const heights = [];
+      for (let ms = 0; ms < 40_000; ms += 500) {
+        CurrentTime += 500;
+        DrawProcess(CurrentTime);
+        const { data } = MainCanvas.getImageData(150, 60, 200, 80);
+        heights.push(data.reduce((sum, v, i) => sum + (i % 4 === 2 ? v : 0), 0));
+      }
+      const [low, high] = [Math.min(...heights), Math.max(...heights)];
+      const up = heights.map((v) => v > (low + high) / 2);
+      return { size: high - low, breaths: up.filter((v, i) => i && v && !up[i - 1]).length };
+    };
+    return { calm: breathe(50, 6), strong: breathe(150, 15), none: breathe(0, 9) };
+  });
+  const { calm, strong, none } = seen;
+  check(
+    'the sliders set how often people breathe',
+    Math.abs(calm.breaths - 4) <= 1 && Math.abs(strong.breaths - 10) <= 1,
+    JSON.stringify(seen),
+  );
+  check(
+    'and how deep, down to not at all',
+    strong.size > calm.size * 1.8 && calm.size > none.size * 3,
+    JSON.stringify(seen),
+  );
+}
+
+export const parts = { 'swaying and new clothes': sway, breathing: breathe };

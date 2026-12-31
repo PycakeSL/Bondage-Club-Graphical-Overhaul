@@ -1,6 +1,6 @@
-# Bondage Club Graphics+
+# Bondage Club Graphical Overhaul
 
-BCG+ for short: a userscript that makes the browser game Bondage Club look better. It is
+BCGO for short: a userscript that makes the browser game Bondage Club look better. It is
 only about what the player sees and hears on their own computer.
 
 This file holds the rules. It does not repeat facts, because copies go out of date: it says
@@ -11,6 +11,7 @@ where they are.
 | What it does, and leaves alone on purpose  | `README.md`                                   |
 | How the code is organised, every command   | `README.md`                                   |
 | What players were told about each version  | `CHANGELOG.md`                                |
+| How every screen must look                 | `DESIGN.md`                                   |
 | The version                                | `package.json`, nowhere else                  |
 | Everything it uses of the game             | the list in `eslint.config.js`                |
 | The switches and sliders                   | `src/settings.js`                             |
@@ -50,6 +51,8 @@ People in tests and in example pictures are clothed.
 
 - Look at the game's own code before using any of it, never at memory. `pnpm game` brings the
   copy in `.game/repo` up to date.
+- Everything on a screen follows `DESIGN.md`: read it before you change or add anything a player
+  sees, also for a small fix or a screen that the game adds later. Words, not boxes.
 - Change `src/`, never `dist/`. Then run `pnpm build`.
 - Each build the maintainer gets to try has its own version number. Fixes raise the last
   number, a new effect the middle one. A number that was published is never used again.

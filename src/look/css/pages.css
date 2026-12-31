@@ -1,0 +1,497 @@
+/* Pages that are made of the page's own parts, one after the other. They lie in the dark, so
+   black text is light, and pale paper is not there at all. */
+
+/* The row of buttons at the top is smaller. One --bcgo-u is one pixel of the game's picture. */
+.screen-header,
+.screen-hgroup,
+.dialog-root {
+  --menu-button-size: calc(70 * var(--bcgo-u));
+}
+
+dialog::backdrop {
+  background: rgb(9 11 20 / 66%);
+}
+
+dialog:focus {
+  outline: none;
+}
+
+/* What lies over a page has no edge: the page gets dark around it. */
+.friend-list-actions-menu,
+.friend-list-beep-dialog,
+#keybind-modal,
+#keybind-help-sheet,
+#preference-scripts-help-overlay,
+#wardrobe-preview-overlay,
+#chat-room-map-view-dialog-menu,
+#color-picker.color-picker-root,
+#color-picker.room-custom-color-picker,
+#color-picker.chat-room-map-view-color-picker,
+.color-picker-dropdown > [role='menu'] {
+  background: rgb(9 11 20 / 95%);
+  border: 0;
+  box-shadow: 0 0 1.6em 1.2em rgb(9 11 20 / 95%);
+  color: var(--bcgo-ink);
+}
+
+/* Lists that open */
+
+.searchable-dropdown {
+  --active-color: rgb(139 92 246 / 40%);
+  --background-color: #0c0e19;
+  --border-color: transparent;
+  --disabled-color: rgb(154 166 198 / 60%);
+  --disabled-text-color: var(--bcgo-muted);
+  --empty-color: var(--bcgo-muted);
+  --header-color: #0c0e19;
+  --hover-color: rgb(139 92 246 / 30%);
+  --placeholder-color: var(--bcgo-muted);
+  --selected-color: rgb(139 92 246 / 26%);
+  color: var(--bcgo-ink);
+}
+
+.searchable-dropdown-trigger {
+  background: var(--bcgo-under) 0 100% / 100% 1px no-repeat;
+  color: var(--bcgo-ink);
+}
+
+.searchable-dropdown-trigger:hover:not(:disabled) {
+  background-color: transparent;
+  color: var(--bcgo-pale);
+}
+
+.searchable-dropdown-trigger:disabled {
+  background-color: transparent;
+}
+
+.searchable-dropdown-popup {
+  box-shadow: 0 0.6em 1.4em 0.6em rgb(9 11 20 / 90%);
+}
+
+.element-button-group {
+  background: none;
+  border: 0;
+  overflow: visible;
+}
+
+.element-button-group-button {
+  background: none;
+  border-color: transparent;
+}
+
+.element-button-group-button:disabled {
+  opacity: 0.5;
+}
+
+.element-button-group-button[aria-checked='true'] {
+  border-color: transparent !important;
+}
+
+/* Preferences */
+
+#preference-subscreen-hgroup,
+#chatroom-admin-subscreen-hgroup,
+#chat-admin-screen-hgroup,
+#chat-block-item-screen,
+#chat-block-item-screen-hgroup,
+#online-profile-screen-hgroup,
+#title-subscreen-hgroup,
+#disclaimer-screen-h1,
+.disclaimer-text,
+.preference-scripts-text,
+.room-custom-intro,
+.room-custom-hint {
+  color: var(--bcgo-ink);
+}
+
+[id^='preference'] {
+  color: var(--bcgo-ink);
+}
+
+.screen-hgroup h1 {
+  font-size: 1.3em;
+  font-weight: 300;
+}
+
+.preference-button-grid .button-label {
+  font-size: 1.05em;
+}
+
+.preference-settings-divider {
+  border-bottom-color: rgb(238 241 251 / 14%);
+}
+
+/* The line under the mouse lights up. No line has a background of its own. */
+.preference-settings-grid.preference-settings-grid.preference-settings-grid > * {
+  background: none;
+
+  &:hover {
+    background: linear-gradient(90deg, transparent, rgb(139 92 246 / 22%) 6%, transparent);
+  }
+}
+
+.preference-difficulty-level-selected {
+  --light-at-rest: 0.62;
+  color: var(--bcgo-pale);
+}
+
+.preference-difficulty-change-disabled {
+  background: none;
+  color: var(--bcgo-muted);
+}
+
+.preference-settings-word-pair {
+  background: var(--bcgo-under) 0 100% / 100% 1px no-repeat;
+  border: 0;
+}
+
+.preference-visibility-warning {
+  background: none;
+  border: 0;
+  color: var(--bcgo-amber);
+}
+
+.preference-visibility-preview,
+.preference-visibility-preview-label {
+  border: 0;
+}
+
+.preference-visibility-locked,
+#preference-general-hardcore-warning,
+#preference-scripts-warning-title,
+#title-subscreen-status {
+  color: var(--bcgo-danger);
+}
+
+.preference-scripts-row-divider {
+  border-top-color: rgb(238 241 251 / 14%);
+}
+
+.preference-scripts-column-divider {
+  border-left-color: rgb(238 241 251 / 14%);
+}
+
+#keybind-main-content {
+  --border-color: rgb(238 241 251 / 14%);
+  --conflict-color: var(--bcgo-danger);
+  --text-color: var(--bcgo-ink);
+}
+
+#keybind-search-input,
+#keybind-search-mode-dropdown {
+  border: 0;
+}
+
+/* Titles */
+
+.title-button[active] {
+  --light-at-rest: 0.62;
+  color: var(--bcgo-pale);
+}
+
+/* Friends and messages */
+
+#friend-list-subscreen {
+  --border-color: rgb(238 241 251 / 14%);
+  --image-color: var(--bcgo-ink);
+  --inactive-button-color: transparent;
+  --text-color: var(--bcgo-ink);
+
+  background: rgb(9 11 20 / 86%);
+  border: 0;
+}
+
+#friend-list-search-input {
+  height: min(5.6dvh, 2.8dvw);
+}
+
+.friend-list-row:hover,
+.friend-list-link:hover,
+.friend-list-link:hover * {
+  color: var(--bcgo-pale);
+}
+
+.friend-list-row:hover .friend-list-icon-monochrome {
+  background-color: var(--bcgo-pale);
+}
+
+.friend-list-pending,
+.friend-list-link:disabled,
+.friend-list-link:disabled * {
+  color: var(--bcgo-muted);
+}
+
+.friend-list-beep-dialog {
+  --hint-color: var(--bcgo-muted);
+}
+
+.friend-list-beep-chat-log {
+  background: none;
+}
+
+.friend-list-beep-chat-input-field {
+  border: 0;
+}
+
+.friend-list-beep-chat-send::before {
+  background: var(--bcgo-light);
+}
+
+.friend-list-beep-scroll-btn,
+.friend-list-beep-scroll-btn:hover,
+.friend-list-beep-chat-actions,
+.friend-list-beep-reply-preview,
+.friend-list-beep-reaction-picker {
+  background: #10121f;
+  border-color: transparent;
+  color: var(--bcgo-ink);
+}
+
+.friend-list-beep-chat-quote {
+  background: none;
+  border-left-color: var(--bcgo-light);
+}
+
+.friend-list-beep-unread-badge {
+  background: var(--bcgo-violet);
+}
+
+.friend-list-beep-reaction-chip[aria-checked='true'] {
+  background: var(--bcgo-glow);
+  color: var(--bcgo-pale);
+}
+
+.friend-list-beep-chat-toolbar-btn:not([aria-disabled='true']):hover,
+.friend-list-beep-reaction-chip:not([aria-disabled='true']):hover,
+.friend-list-beep-chat-entry:hover .friend-list-beep-chat-type-message,
+.friend-list-beep-chat-entry:focus-within .friend-list-beep-chat-type-message {
+  background: rgb(139 92 246 / 18%);
+}
+
+.friend-list-beep-chat-sender {
+  text-shadow: none;
+}
+
+/* Colours */
+
+#chat-room-map-view-color-picker-backdrop#chat-room-map-view-color-picker-backdrop {
+  background: #0c0e19;
+}
+
+#color-picker .screen-hgroup.screen-hgroup.screen-hgroup.screen-hgroup,
+#color-picker .color-picker.color-picker label > span {
+  color: var(--bcgo-ink) !important;
+}
+
+.color-picker-dropdown > output,
+.color-picker-dropdown > [role='menu'] label > span {
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--bcgo-ink);
+  text-shadow: none;
+}
+
+.color-picker > *:nth-child(5) select {
+  color: var(--bcgo-ink) !important;
+}
+
+/* The order of layers */
+
+#layering {
+  background: none;
+}
+
+#layering fieldset {
+  border-color: transparent;
+}
+
+#layering :is(h1, h2, legend) {
+  text-align: left;
+}
+
+#layering :is(h2, legend) {
+  color: var(--bcgo-pale);
+  font-weight: 300;
+}
+
+#layering input[type='number'],
+#layering input[type='number']:focus,
+.layering-input-unfocused {
+  background-color: transparent !important;
+}
+
+#layering input[type='number'] {
+  box-sizing: border-box;
+  height: calc(48.5 * var(--bcgo-u));
+}
+
+#layering input[type='number']:invalid {
+  color: var(--bcgo-danger);
+}
+
+.layering-pair:not(:has(input:disabled)) > .layering-pair-text:hover {
+  color: var(--bcgo-pale);
+}
+
+.layering-button-pink[data-pose] {
+  --light: radial-gradient(closest-side, rgb(244 114 182 / 48%), transparent);
+  --light-at-rest: 1;
+}
+
+.layering-tabs .layering-tab-button.layering-tab-active {
+  --light-at-rest: 0.62;
+  background: none;
+  border: 0;
+  color: var(--bcgo-pale);
+}
+
+/* Making things */
+
+.crafting-panel {
+  background: none;
+}
+
+.crafting-label:not(:has(:disabled)) > span:hover {
+  color: var(--bcgo-pale);
+}
+
+.crafting-label:has(:disabled) {
+  color: var(--bcgo-muted);
+}
+
+.crafting-property-list-item,
+.crafting-property-value input {
+  background-color: transparent;
+}
+
+.crafting-property-button {
+  color: var(--bcgo-ink);
+}
+
+.crafting-property-add {
+  color: var(--bcgo-teal);
+}
+
+.crafting-property-remove {
+  color: var(--bcgo-danger);
+}
+
+.crafting-image-stack > * {
+  background: transparent;
+}
+
+#crafting-slot-screen[data-mode='Reorder'] .crafting-slot-button[aria-checked='true'] {
+  --light: radial-gradient(closest-side, rgb(252 211 77 / 50%), transparent);
+  --light-at-rest: 1;
+}
+
+#crafting-slot-screen[data-mode='Delete'] .crafting-slot-button[aria-checked='true'] {
+  --light: radial-gradient(closest-side, rgb(248 113 113 / 60%), transparent);
+  --light-at-rest: 1;
+}
+
+fieldset[name='import'] > input[type='file']::file-selector-button {
+  background: none;
+  border: 0;
+  color: var(--bcgo-pale);
+}
+
+fieldset[name='import'] > output {
+  border-color: transparent;
+}
+
+.tooltip-container {
+  background: var(--bcgo-hint);
+  border-top-color: transparent;
+}
+
+.label-highlight {
+  background: rgb(252 211 77 / 30%);
+}
+
+/* Saved outfits */
+
+#wardrobe-screen-header {
+  background: none;
+}
+
+.wardrobe-slot-button.wardrobe-slot-preview .button-label {
+  background: linear-gradient(transparent, rgb(9 11 20 / 72%) 34%) !important;
+}
+
+.wardrobe-slot-button.wardrobe-slot-preview:hover {
+  outline-color: var(--bcgo-light);
+}
+
+/* Rooms with a map */
+
+#chat-room-map-view-panel-editor[data-is-admin='true'] {
+  background: rgb(9 11 20 / 72%);
+  box-shadow: 0 0 1.1em 0.7em rgb(9 11 20 / 72%);
+}
+
+#chat-room-map-view-panel-editor-search {
+  background: none;
+  border: 0;
+}
+
+#chat-room-map-view-panel-editor-items-grid,
+#chat-room-map-view-panel-editor-recent-items-grid,
+#chat-room-map-view-panel-editor-recent-items,
+#chat-room-map-view-panel-editor-selection {
+  background: #0c0e19;
+  border: 0;
+  color: var(--bcgo-ink);
+}
+
+.chat-room-map-view-item-button {
+  background: rgb(154 162 184 / 24%);
+  border-color: transparent;
+}
+
+.chat-room-map-view-item-button[aria-checked='true'] {
+  background: rgb(139 92 246 / 50%);
+  border-color: transparent;
+}
+
+.chat-room-map-view-dialog-button {
+  background: none;
+  border: 0;
+  color: var(--bcgo-ink);
+}
+
+.chat-room-map-view-dialog-button:hover {
+  background: var(--bcgo-glow-row);
+}
+
+.chat-room-map-control-btn.active {
+  background: linear-gradient(to right, rgb(139 92 246 / 60%) 50%, transparent 50%);
+}
+
+#chat-room-map-move-progress {
+  background: rgb(9 11 20 / 80%);
+  border: 0;
+}
+
+#chat-room-map-move-progress-fill {
+  background: var(--bcgo-violet);
+}
+
+/* Before the game */
+
+.login-text,
+.creation-field,
+.creation-import-row {
+  color: var(--bcgo-ink);
+}
+
+#relog-subscreen {
+  background: rgb(9 11 20 / 88%);
+}
+
+/* Choosing a title: a small page in the middle of the screen */
+
+#title-subscreen {
+  --gap: calc(12 * var(--bcgo-u));
+  font-size: calc(24 * var(--bcgo-u));
+}

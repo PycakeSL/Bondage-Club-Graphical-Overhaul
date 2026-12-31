@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Bondage Club Graphics+
 // @namespace    https://www.bondageprojects.com/
-// @version      0.4.1
-// @description  Room lighting, shadows, reflections, shiny materials, gentle movement and atmosphere for Bondage Club.
+// @version      0.6.0
+// @description  Room lighting, shadows, reflections, shiny materials, gentle movement, atmosphere and a new look for all screens of Bondage Club.
 // @match        https://bondageprojects.elementfx.com/*
 // @match        https://www.bondageprojects.elementfx.com/*
 // @match        https://bondageprojects.com/*
@@ -13,9 +13,9 @@
 // @match        https://www.bondage-europe.com/*
 // @match        https://bondage-asia.com/*
 // @match        https://www.bondage-asia.com/*
-// @homepageURL  https://github.com/PycakeSL/Bondage-Club-Graphics-Plus
-// @supportURL   https://github.com/PycakeSL/Bondage-Club-Graphics-Plus/issues
-// @downloadURL  https://github.com/PycakeSL/Bondage-Club-Graphics-Plus/raw/main/dist/bondage-club-graphics-plus.user.js
+// @homepageURL  https://github.com/PycakeSL/Bondage-Club-Graphical-Overhaul
+// @supportURL   https://github.com/PycakeSL/Bondage-Club-Graphical-Overhaul/issues
+// @downloadURL  https://github.com/PycakeSL/Bondage-Club-Graphical-Overhaul/raw/main/dist/bondage-club-graphics-plus.user.js
 // @license      GPL-3.0-only
 // @run-at       document-end
 // @grant        none
@@ -23,12 +23,37 @@
 // Copyright (C) 2026 PycakeSL. Free software under the GNU General Public License,
 // version 3, without any warranty: https://www.gnu.org/licenses/gpl-3.0.html
 // Made from the files in src/ by tools/build.mjs: change those, not this one.
+/*
+The icons are from Tabler Icons, https://tabler.io/icons, under this license:
+
+MIT License
+
+Copyright (c) 2020-2026 Paweł Kuna
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
 
 (function() {
 
 // package.json
-	var version = "0.4.1";
-	var homepage = "https://github.com/PycakeSL/Bondage-Club-Graphics-Plus";
+	var version = "0.6.0";
+	var homepage = "https://github.com/PycakeSL/Bondage-Club-Graphical-Overhaul";
 
 // src/core/canvases.js
 	const spare = [];
@@ -85,10 +110,167 @@
 	/** A number from 0 to 1 that looks random, but is always the same for the same `i`. */
 	const chance = (i, salt) => part(Math.sin(i * 127.1 + salt * 311.7) * 43758.5453);
 
+// src/look/categories.js
+/**
+	* @typedef {{ name: string, words: string, kind?: 'friends' | 'games' | 'maps' | 'full' }} Category
+	*   `words` have commas between them. `kind` is something the game itself says about a room.
+	* @typedef {{ text: string, friends: boolean, games: boolean, maps: boolean, full: boolean }} Facts
+	*/
+	/** @type {readonly Category[]} */
+	const USUAL = [
+		{
+			name: "Friends here",
+			kind: "friends",
+			words: ""
+		},
+		{
+			name: "AFK",
+			words: "afk, idle, brb, away from keyboard"
+		},
+		{
+			name: "Entry Consent",
+			words: "entry = consent, entering = consent, enter = consent, join = consent, joining = consent, consent on entry, consent by entering, consent = entry, own risk"
+		},
+		{
+			name: "Kidnap",
+			words: "kidnap, abduct"
+		},
+		{
+			name: "Games",
+			kind: "games",
+			words: "club card, cards, poker, larp, chess, quiz, bingo, board game, game night, truth or dare"
+		},
+		{
+			name: "Maps",
+			kind: "maps",
+			words: "map"
+		},
+		{
+			name: "Roleplay",
+			words: "rp, erp, roleplay, role play, story"
+		},
+		{
+			name: "New players",
+			words: "new player, newbie, newcomer, beginner, tutorial, questions"
+		},
+		{
+			name: "Chill",
+			words: "chill, hangout, hang out, relax, cafe, cozy, cosy, lounge"
+		},
+		{
+			name: "Full",
+			kind: "full",
+			words: ""
+		}
+	];
+	const OTHERS$1 = "Everything else";
+	const KINDS$1 = [
+		"friends",
+		"games",
+		"maps",
+		"full"
+	];
+	const NAME_LENGTH = 40;
+	const WORDS_LENGTH = 400;
+	const ACCENTS = /[\u0300-\u036f]/g;
+	/** Every letter of these is a word of its own, as there are no spaces between words. */
+	const WITHOUT_SPACES = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu;
+	/** "Entry = Consent", "entry is consent" and "entry - consent" all say the same. */
+	const JOINTS = / (?:is|means|equals|implies)(?= )/g;
+	/** A text as words with one space around each, without capitals, accents and signs. */
+	function plain(text) {
+		return ` ${text.normalize("NFKD").replace(ACCENTS, "").toLowerCase().replace(/['’]/g, "").replace(WITHOUT_SPACES, " $& ").replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+	}
+	const joined = (text) => {
+		const short = text.replace(JOINTS, "");
+		return short.trim() ? short : text;
+	};
+	const DENIALS = / (?:no|not|non|without|anti)$/;
+	/**
+	* Whether a word is in a text. It also finds longer words that begin with it, so that "kidnap"
+	* finds "kidnappers". Very short ones have to be the whole word: "rp" is not in "rpm".
+	*/
+	function has(text, word) {
+		const isShort = word.length <= 3;
+		for (let at = text.indexOf(` ${word}`); at >= 0; at = text.indexOf(` ${word}`, at + 1)) {
+			const after = text.slice(at + 1 + word.length);
+			if (isShort && !/^s? /.test(after) && !/[^\p{ASCII}]/u.test(word)) continue;
+			if (!DENIALS.test(text.slice(0, at))) return true;
+		}
+		return false;
+	}
+	/** The words of a category, ready to be looked for. */
+	const wordsOf = (words) => words.split(/[,;\n]/).map((word) => joined(plain(word)).trim()).filter(Boolean);
+	/** @returns {(facts: Facts) => boolean} whether a room belongs to a category */
+	function matcher({ kind, words }) {
+		const wanted = wordsOf(words);
+		return (facts) => {
+			if (kind && facts[kind]) return true;
+			if (!wanted.length) return false;
+			const text = joined(plain(facts.text));
+			return wanted.some((word) => has(text, word));
+		};
+	}
+	/**
+	* Puts each room into one category. Rooms with friends come first of all, full rooms go with
+	* the other full ones, and every other room goes to the first category that fits.
+	* @template {{ facts: Facts }} Room
+	* @param {Room[]} rooms
+	* @param {readonly Category[]} categories
+	*/
+	function sortRooms(rooms, categories) {
+		const groups = categories.map((category) => ({
+			...category,
+			fits: matcher(category),
+			/** Those that are listed here */
+			rooms: [],
+			/** All that would belong here, also those that are listed somewhere else */
+			all: []
+		}));
+		const others = {
+			name: OTHERS$1,
+			words: "",
+			rooms: [],
+			all: []
+		};
+		const early = ["friends", "full"].map((kind) => groups.find((group) => group.kind === kind)).filter(Boolean);
+		for (const room of rooms) {
+			const fitting = groups.filter(({ fits }) => fits(room.facts));
+			for (const group of fitting) group.all.push(room);
+			const home = early.find(({ kind }) => room.facts[kind]) ?? fitting.find(({ kind }) => kind !== "full") ?? fitting[0] ?? others;
+			home.rooms.push(room);
+			if (home === others) others.all.push(room);
+		}
+		return [...groups, others];
+	}
+	/** What was saved, as far as it can be used. Null when it is no list at all. */
+	function readCategories(saved) {
+		if (!Array.isArray(saved)) return null;
+		const names = /* @__PURE__ */ new Set();
+		return saved.flatMap((one) => {
+			if (typeof one?.name !== "string" || typeof one.words !== "string") return [];
+			const name = one.name.trim().slice(0, 40);
+			const kind = KINDS$1.includes(one.kind) ? one.kind : void 0;
+			const words = one.words.trim().slice(0, 400);
+			if (!name || names.has(name) || !kind && !words) return [];
+			names.add(name);
+			return [kind ? {
+				name,
+				kind,
+				words
+			} : {
+				name,
+				words
+			}];
+		});
+	}
+	const isUsual = (categories) => JSON.stringify(categories) === JSON.stringify(USUAL);
+
 // src/settings.js
-	const STORE = "BCGPlus";
-	/** Where they were while the plugin was called BC Room Light. */
-	const OLD_STORE = "BCRoomLight";
+	const STORE = "BCGO";
+	const ROOMS_STORE = "BCGORooms";
+	/** Where they were while the plugin was called Bondage Club Graphics+, and BC Room Light. */
+	const OLD_STORES = ["BCGPlus", "BCRoomLight"];
 	/** The names on the buttons, and how strong each one is. */
 	const STRENGTHS = [
 		["Soft", .55],
@@ -107,6 +289,8 @@
 		["soft", "Slightly blurred background"],
 		["sharp", "Sharper characters"]
 	];
+	/** The new look of the game's screens. It is a part of its own: it works without the rest. */
+	const LOOK = ["look", "New look for all screens, with the chat at the side"];
 	/** Switches that are off until somebody wants them. */
 	const CHOICES = [["plainWardrobe", "No effects where clothes and colours are chosen"]];
 	/** Sliders on the settings page: what they set, from where to where, and what is usual. */
@@ -141,16 +325,34 @@
 	];
 	const settings = { strength: 1 };
 	for (const { name, usual } of SLIDERS) settings[name] = usual;
-	for (const [name] of PARTS) settings[name] = true;
+	for (const [name] of [...PARTS, LOOK]) settings[name] = true;
 	for (const [name] of CHOICES) settings[name] = false;
 	settings.motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 	try {
-		const saved = JSON.parse(localStorage.getItem(STORE) ?? localStorage.getItem(OLD_STORE) ?? "{}");
-		for (const [name] of [...PARTS, ...CHOICES]) if (typeof saved[name] === "boolean") settings[name] = saved[name];
+		const saved = JSON.parse([STORE, ...OLD_STORES].map((name) => localStorage.getItem(name)).find(Boolean) ?? "{}");
+		for (const [name] of [
+			...PARTS,
+			LOOK,
+			...CHOICES
+		]) if (typeof saved[name] === "boolean") settings[name] = saved[name];
 		for (const { name, low, high } of SLIDERS) if (Number.isFinite(saved[name])) settings[name] = clamp(saved[name], low, high);
 		if (STRENGTHS[saved.strength]) settings.strength = saved.strength;
 	} catch {}
 	const save = () => localStorage.setItem(STORE, JSON.stringify(settings));
+	/**
+	* How rooms are listed: the player's own categories, or null as long as they are the usual ones,
+	* and the names of those that are folded.
+	*/
+	const roomList = {
+		categories: null,
+		shut: ["Full"]
+	};
+	try {
+		const saved = JSON.parse(localStorage.getItem(ROOMS_STORE) ?? "{}");
+		roomList.categories = readCategories(saved.categories);
+		if (Array.isArray(saved.shut)) roomList.shut = saved.shut.filter((name) => typeof name === "string").slice(0, 200);
+	} catch {}
+	const saveRoomList = () => localStorage.setItem(ROOMS_STORE, JSON.stringify(roomList));
 	/** The chosen strength as a number; 1 is normal. */
 	const strength = () => STRENGTHS[settings.strength][1];
 
@@ -319,6 +521,7 @@
 	* `shadow`    their outline as a shadow (people/shadows.js)
 	* `layers`    the clothes the game drew, in order
 	* `surface`   the map of what shines and what is in the shade (people/surface.js)
+	* `late`      addresses of pictures that were still missing for that map
 	* `look`      what they wear, `since` when, and when it was last `measured`
 	* `shown`     what was drawn last, and where
 	* `fade`      the pictures that are fading out (people/movement.js)
@@ -330,6 +533,7 @@
 		shadow: void 0,
 		layers: [],
 		surface: null,
+		late: [],
 		look: "",
 		since: 0,
 		measured: 0,
@@ -360,11 +564,11 @@
 	].filter(Boolean);
 
 // src/people/shadows.js
-	const SMALL = 4;
+	const SMALL$1 = 4;
 	const outline = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
 	/** Puts pictures together in a small size, and tells what is solid; null when it cannot be read. */
 	function smallOf(pictures) {
-		const width = Math.ceil(pictures[0].width / SMALL), height = Math.ceil(pictures[0].height / SMALL);
+		const width = Math.ceil(pictures[0].width / SMALL$1), height = Math.ceil(pictures[0].height / SMALL$1);
 		Object.assign(outline.canvas, {
 			width,
 			height
@@ -396,8 +600,8 @@
 	function rowsOf(pictures) {
 		const small = pictures.length ? smallOf(pictures) : null;
 		return small && {
-			low: (small.low + 1) * SMALL,
-			high: small.high * SMALL
+			low: (small.low + 1) * SMALL$1,
+			high: small.high * SMALL$1
 		};
 	}
 	/** The outline of a character as a soft shadow, and where it touches the ground. */
@@ -414,7 +618,7 @@
 			for (let y = band; x < width && y <= low && !on; y++) on = solid(x, y);
 			if (on && from < 0) from = x;
 			if (!on && from >= 0) {
-				if (x - from > 2) touches.push([from * SMALL, x * SMALL]);
+				if (x - from > 2) touches.push([from * SMALL$1, x * SMALL$1]);
 				from = -1;
 			}
 		}
@@ -432,8 +636,8 @@
 		soft.fillRect(0, 0, width, height);
 		return record.shadow = {
 			canvas: soft.canvas,
-			low: (low + 1) * SMALL,
-			high: high * SMALL,
+			low: (low + 1) * SMALL$1,
+			high: high * SMALL$1,
 			touches
 		};
 	}
@@ -683,7 +887,7 @@
 		}
 		gl.linkProgram(program);
 		if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-			console.error("BCG+: the lighting could not start.", gl.getProgramInfoLog(program));
+			console.error("BCGO: the lighting could not start.", gl.getProgramInfoLog(program));
 			gl = null;
 			return;
 		}
@@ -781,7 +985,7 @@
 	}
 
 // src/people/depth.js
-	const SIZE = .5;
+	const SIZE$2 = .5;
 	const SOFTER = .16;
 	/** Paint and faces: drawn on somebody, so nothing lies between it and the skin. */
 	const PAINTED = /^(Blush|BodyMarkings|FaceMarkings|EyeShadow|Eyes2?|Eyebrows|Mouth|Nipples|Pussy|Fluids|FacialHair|Decals)$/;
@@ -840,7 +1044,7 @@
 			0
 		];
 		for (const picture of pictures) {
-			const edges = edgesOf(picture).map((edge) => edge * SIZE);
+			const edges = edgesOf(picture).map((edge) => edge * SIZE$2);
 			left = Math.min(left, edges[0]);
 			top = Math.min(top, edges[1]);
 			right = Math.max(right, edges[2]);
@@ -871,7 +1075,7 @@
 	* @param {boolean} flipped somebody hangs upside down, so down is up in their picture
 	*/
 	function drawDepth(layers, width, height, flipped) {
-		const w = Math.ceil(width * SIZE), h = Math.ceil(height * SIZE);
+		const w = Math.ceil(width * SIZE$2), h = Math.ceil(height * SIZE$2);
 		const sheet = (part = 1) => takeCanvas(Math.ceil(w * part), Math.ceil(h * part)).getContext("2d");
 		const shade = sheet(), hands = sheet(), soft = sheet(SOFTER);
 		soft.imageSmoothingQuality = "medium";
@@ -885,7 +1089,7 @@
 				high
 			].map((v) => v * SOFTER);
 			shade.globalAlpha = dark;
-			shade.drawImage(soft.canvas, ...small, x, y + (flipped ? -far : far) * SIZE, wide, high);
+			shade.drawImage(soft.canvas, ...small, x, y + (flipped ? -far : far) * SIZE$2, wide, high);
 			shade.globalAlpha = 1;
 		};
 		const clearSoft = () => soft.clearRect(0, 0, soft.canvas.width, soft.canvas.height);
@@ -906,24 +1110,24 @@
 		};
 		for (const { clear, group, layers: pictures } of piecesOf(layers)) {
 			if (clear) {
-				for (const each of [shade, hands]) each.clearRect(...clear.map((v) => v * SIZE));
+				for (const each of [shade, hands]) each.clearRect(...clear.map((v) => v * SIZE$2));
 				continue;
 			}
 			const cast = castOf(group);
 			if (!cast) continue;
 			if (HANDS.test(group)) {
-				stamp(hands, SIZE, pictures);
+				stamp(hands, SIZE$2, pictures);
 				holding = true;
 				continue;
 			}
 			if (!BEHIND_HANDS.test(group)) layHands();
 			if (cast.dark) {
 				clearSoft();
-				stamp(soft, SIZE * SOFTER, pictures);
+				stamp(soft, SIZE$2 * SOFTER, pictures);
 				laySoft(areaOf$1(pictures, w, h), cast);
 			}
-			stamp(shade, SIZE, pictures, "destination-out");
-			if (holding) stamp(hands, SIZE, pictures, "destination-out");
+			stamp(shade, SIZE$2, pictures, "destination-out");
+			if (holding) stamp(hands, SIZE$2, pictures, "destination-out");
 		}
 		layHands();
 		giveBack(hands.canvas);
@@ -993,10 +1197,10 @@
 	}
 
 // src/people/surface.js
-	const known = /* @__PURE__ */ new Map();
+	const known$1 = /* @__PURE__ */ new Map();
 	/** What a clothes picture shows: where it is worn, its name, and what it is made of. */
 	function pieceOf(C, url) {
-		let piece = known.get(url);
+		let piece = known$1.get(url);
 		if (piece) return piece;
 		const [name, ...parts] = url.split("/").at(-1).replace(/\.png$/i, "").split("_");
 		const group = groupOf(url);
@@ -1011,18 +1215,47 @@
 			name,
 			material
 		};
-		known.set(url, piece);
+		known$1.set(url, piece);
 		return piece;
 	}
 	/**
 	* The pictures of these layers. Looking one up is slow, so it is done once for each. One that
-	* is still loading is left out: the game draws the character again when it is there.
+	* is still loading is left out, and its address goes to `late`.
 	*/
-	const loaded = (C, layers) => layers.map((layer) => layer.url ? {
-		...layer,
-		...pieceOf(C, layer.url),
-		image: DrawGetImage(layer.url)
-	} : layer).filter((layer) => layer.clear || layer.image);
+	function loaded(C, layers, late) {
+		const there = [];
+		for (const layer of layers) {
+			if (layer.clear) {
+				there.push(layer);
+				continue;
+			}
+			const image = DrawGetImage(layer.url);
+			if (image) there.push({
+				...layer,
+				...pieceOf(C, layer.url),
+				image
+			});
+			else late.push(layer.url);
+		}
+		return there;
+	}
+	/**
+	* The game draws somebody again when a picture of their clothes arrives, but not for their
+	* arms and hands. So we look for those, and throw away what was made without them.
+	*/
+	function lookForLate(C) {
+		const record = recordOf(C);
+		if (!record.late.some((url) => DrawGetImage(url))) return;
+		record.late = [];
+		const parts = record.apart?.parts ?? [];
+		const kept = record.kept?.surfaces;
+		const made = [record, ...parts].map(({ surface }) => surface);
+		for (const surface of [...made, ...kept?.values() ?? []]) giveBack(surface?.canvas);
+		record.surface = null;
+		for (const part of parts) part.surface = null;
+		kept?.clear();
+		for (const picture of record.lit) picture.key = null;
+	}
 	/** Adds pictures to a map, each in its own colour. */
 	function addTo(map, sheets) {
 		const { width, height } = map.canvas;
@@ -1046,7 +1279,7 @@
 		if (record.surface?.key === key) return record.surface.canvas;
 		giveBack(record.surface?.canvas);
 		const { width, height } = C.Canvas;
-		const layers = loaded(C, record.layers);
+		const layers = loaded(C, record.layers, record.late);
 		const sheets = settings.shine ? drawMaterials(layers, width, height) : [];
 		if (settings.depth) sheets.push(["#00F", drawDepth(layers, width, height, flipped)]);
 		let canvas = null;
@@ -1086,7 +1319,7 @@
 		map.fillRect(0, 0, width, height);
 		part.surface = {
 			key,
-			canvas: addTo(map, drawMaterials(loaded(C, part.layers), width, height))
+			canvas: addTo(map, drawMaterials(loaded(C, part.layers, []), width, height))
 		};
 		return part.surface.canvas;
 	}
@@ -1141,6 +1374,7 @@
 			depth,
 			sharp && step
 		].concat(inside, veils).join("|");
+		lookForLate(C);
 		const record = recordOf(C);
 		const kept = keptFor(record, source, key);
 		if (kept.key === key) return kept.canvas;
@@ -1381,6 +1615,7 @@
 		record.shadow = old.shadow;
 		if (listOf(old.layers) !== listOf(record.layers)) return;
 		record.surface = old.surface;
+		record.late = old.late;
 		const { apart } = old;
 		record.kept = apart?.body ? {
 			body: apart.body,
@@ -1418,7 +1653,7 @@
 		[.7, .6],
 		[1, .94]
 	];
-	const WIDE = .72;
+	const WIDE$1 = .72;
 	/**
 	* How dark the edge of the view is where somebody stands. Without it they would stand out
 	* against the dark room behind them, and the blindfold would hide less than before.
@@ -1426,7 +1661,7 @@
 	*/
 	function shadeAt({ bounds, dark }, x) {
 		if (!(dark > 0)) return 0;
-		const away = Math.min(Math.abs((x - bounds.x) / bounds.w - .5) / WIDE, 1);
+		const away = Math.min(Math.abs((x - bounds.x) / bounds.w - .5) / WIDE$1, 1);
 		const next = Math.max(SHADE.findIndex(([at]) => at >= away), 1);
 		const [[from, low], [to, high]] = SHADE.slice(next - 1, next + 1);
 		return Math.round((low + (high - low) * (away - from) / (to - from)) * 20) / 20;
@@ -1457,7 +1692,7 @@
 		ctx.clip();
 		if (dark > 0) {
 			const middle = x + w * (.5 + .03 * Math.sin(now * .37)), size = 1 + .04 * Math.sin(now * .53);
-			patch(middle, y + h * .56, w * WIDE * size, h * .78 * size, SHADE.map(([at, dark]) => [at, `rgba(0,0,0,${dark})`]));
+			patch(middle, y + h * .56, w * WIDE$1 * size, h * .78 * size, SHADE.map(([at, dark]) => [at, `rgba(0,0,0,${dark})`]));
 		} else if (self) {
 			const size = 1 + .05 * Math.sin(now * .6);
 			const high = Math.max(self.half * 1.1, self.width * .6);
@@ -1621,7 +1856,7 @@
 		bed.volume.gain.value = 0;
 		bed.volume.connect(all);
 		playing.set(kind, bed);
-		new Promise((done) => done(KINDS[kind](bed.volume))).then((change) => bed.change = change, (error) => console.warn("BCG+: this browser cannot play the weather.", error));
+		new Promise((done) => done(KINDS[kind](bed.volume))).then((change) => bed.change = change, (error) => console.warn("BCGO: this browser cannot play the weather.", error));
 	}
 	/** How loud it should be now, from 0 to 1. The game's own volume counts too. */
 	function volumeNow() {
@@ -1629,13 +1864,13 @@
 		return document.hidden ? 0 : (settings.volume / 100) ** 1.5 * game;
 	}
 	let broken = false;
-	function open() {
+	function open$1() {
 		if (broken || navigator.userActivation?.hasBeenActive === false) return false;
 		try {
 			audio = new AudioContext();
 		} catch (error) {
 			broken = true;
-			console.warn("BCG+: there is no sound here.", error);
+			console.warn("BCGO: there is no sound here.", error);
 			return false;
 		}
 		ears = Object.assign(audio.createBiquadFilter(), { type: "lowpass" });
@@ -1656,7 +1891,7 @@
 		heard = kind;
 		const [hears, highest] = EARS[clamp(Player.GetDeafLevel?.() ?? 0, 0, EARS.length - 1)];
 		const loud = kind ? volumeNow() * hears : 0;
-		if (!audio && !(loud > 0 && open())) return;
+		if (!audio && !(loud > 0 && open$1())) return;
 		if (loud > 0) {
 			quietSince = 0;
 			if (audio.state === "suspended") audio.resume();
@@ -1680,7 +1915,7 @@
 	}
 
 // src/people/reflections.js
-	const ROW = 3;
+	const ROW$1 = 3;
 	/** The game leaves little floor below the feet; squeezed like this, more of somebody fits in. */
 	const SQUEEZE = .55;
 	const mirror = document.createElement("canvas").getContext("2d");
@@ -1710,9 +1945,9 @@
 			return;
 		}
 		const now = settings.motion ? CurrentTime / 1e3 : 0, own = x + (width - usual) / 2;
-		for (let row = 0; row < deep; row += ROW) {
+		for (let row = 0; row < deep; row += ROW$1) {
 			const shift = (Math.sin(row * .42 - now * 2.1) + .6 * Math.sin(row * .19 + now * 1.3 + own)) * clamp(row / 30, .15, 1) * usual / 260;
-			const high = Math.min(ROW, deep - row);
+			const high = Math.min(ROW$1, deep - row);
 			stage.ctx.drawImage(mirror.canvas, 0, row / 2, w, high / 2, x + shift, line + row, width, high);
 		}
 	}
@@ -2221,28 +2456,28 @@
 		width: 48,
 		height: 24
 	};
-	const probe = Object.assign(document.createElement("canvas"), PROBE).getContext("2d", { willReadFrequently: true });
+	const probe$1 = Object.assign(document.createElement("canvas"), PROBE).getContext("2d", { willReadFrequently: true });
 	/** The light of a room picture, or null while the picture is still loading. */
-	function lightOf(url, image, filter) {
+	function lightOf$1(url, image, filter) {
 		const id = `${url}|${filter ?? ""}`;
 		const known = rooms.get(id);
 		if (known) return known;
 		if (!image?.width) return null;
 		let light;
 		try {
-			const { width, height } = probe.canvas;
-			probe.clearRect(0, 0, width, height);
-			probe.drawImage(image, 0, 0, width, height);
+			const { width, height } = probe$1.canvas;
+			probe$1.clearRect(0, 0, width, height);
+			probe$1.drawImage(image, 0, 0, width, height);
 			if (filter) {
-				probe.fillStyle = filter;
-				probe.fillRect(0, 0, width, height);
+				probe$1.fillStyle = filter;
+				probe$1.fillRect(0, 0, width, height);
 			}
 			light = {
-				...analyse(probe.getImageData(0, 0, width, height).data, width, height),
+				...analyse(probe$1.getImageData(0, 0, width, height).data, width, height),
 				id
 			};
 		} catch {
-			probe.canvas.width = PROBE.width;
+			probe$1.canvas.width = PROBE.width;
 			light = STUDIO;
 		}
 		if (rooms.size > 60) rooms.clear();
@@ -2351,7 +2586,7 @@
 		/** Where on the screen a place in the picture is, given as a part of its width. */
 		const across = (part) => to[0] + (part * image.width - from[0]) / from[2] * to[2];
 		const floor = floorOf(url);
-		scene.light = lightOf(url, image, filter);
+		scene.light = lightOf$1(url, image, filter);
 		scene.lightX = across(scene.light.key.x);
 		scene.floor = floor && {
 			...floor,
@@ -2379,7 +2614,7 @@
 		const name = globalThis[`${screen}Background`];
 		return `Backgrounds/${name && !/^(Sheet|White|Black)/.test(name) ? name : "MainHall"}.jpg`;
 	}
-	/** Does what the game does for a room, on a canvas of its own. */
+	/** Does what the game does for a room, on a canvas of its own or in a part of the picture. */
 	function drawRoom(ctx, bounds) {
 		const { x, y, w, h } = bounds;
 		const options = {
@@ -2574,6 +2809,4208 @@
 		for (const name in HOOKS) mod.hookFunction(name, 0, HOOKS[name]);
 	}
 
+// src/look/palette.js
+	const INK = "#EEF1FB";
+	/** Words that are there to be read, not to be pressed. */
+	const SOFT = "#B3BCD6";
+	const MUTED = "#8E98B8";
+	const VIOLET = "#8B5CF6";
+	const LIGHT_VIOLET = "#A78BFA";
+	const PALE_VIOLET = "#C9BBFF";
+	const TEAL = "#5EEAD4";
+	/** Colours that say something, by name. */
+	const SIGNALS = {
+		success: "#5EEAD4",
+		amber: "#FCD34D",
+		danger: "#FCA5A5",
+		rose: "#F9A8D4"
+	};
+	const LINE = "rgba(238,241,251,0.16)";
+	/** The soft darkness behind hints, and behind words that lie on a picture. */
+	const HINT = "rgba(9,11,20,0.94)";
+	const SEAT = "rgba(9,11,20,0.66)";
+	/**
+	* How something to press looks. It has no box: its words have a colour, and there can be
+	* soft light behind it.
+	* @typedef {{ ink: string, icon?: string, light?: string }} Face
+	*/
+	const violet = (a) => `rgba(139,92,246,${a})`;
+	/** @type {Record<string, Face>} */
+	const FACES = {
+		rest: { ink: INK },
+		chosen: {
+			ink: PALE_VIOLET,
+			icon: PALE_VIOLET,
+			light: violet(.5)
+		},
+		off: {
+			ink: "rgba(142,152,184,0.62)",
+			icon: "rgba(142,152,184,0.5)"
+		},
+		/** A place to press on something that is drawn there already. */
+		clear: { ink: INK }
+	};
+	/** The soft light under the mouse. */
+	const GLOW = violet(.66);
+	/** The face of a button in a colour of its own, such as red for "not now". */
+	const tinted = ({ r, g, b }) => ({
+		ink: INK,
+		light: `rgba(${r},${g},${b},0.42)`
+	});
+
+// src/look/colours.js
+	let probe = null;
+	const known = /* @__PURE__ */ new Map();
+	/** Red, green, blue (0 to 255) and how solid (0 to 1) any colour is that a browser knows. */
+	function rgba(color) {
+		let found = known.get(color);
+		if (found) return found;
+		probe ??= document.createElement("canvas").getContext("2d");
+		probe.fillStyle = "#000";
+		probe.fillStyle = color;
+		const text = probe.fillStyle;
+		const [r, g, b, a = 1] = text.startsWith("#") ? [
+			1,
+			3,
+			5
+		].map((i) => parseInt(text.slice(i, i + 2), 16)) : text.match(/[\d.]+/g).map(Number);
+		found = {
+			r,
+			g,
+			b,
+			a
+		};
+		if (known.size > 2e3) known.clear();
+		known.set(color, found);
+		return found;
+	}
+	const linear = (v) => v / 255 <= .04045 ? v / 255 / 12.92 : ((v / 255 + .055) / 1.055) ** 2.4;
+	/** How bright a colour is to the eye, from 0 to 1. */
+	const brightness = ({ r, g, b }) => .2126 * linear(r) + .7152 * linear(g) + .0722 * linear(b);
+	const isGrey = ({ r, g, b }) => Math.max(r, g, b) - Math.min(r, g, b) < 34;
+	/** The brightness from which text can be read well on our dark glass. */
+	const READABLE = .27;
+	/** A text colour for dark glass: the same one when it can be read there. */
+	function readable(color) {
+		const c = rgba(color);
+		const light = brightness(c);
+		if (light >= READABLE || c.a === 0) return color;
+		if (isGrey(c)) return light < .12 ? INK : MUTED;
+		for (let part = .15; part < 1; part += .1) {
+			const mixed = {
+				r: 0,
+				g: 0,
+				b: 0
+			};
+			for (const k in mixed) mixed[k] = Math.round(c[k] + (255 - c[k]) * part);
+			if (brightness(mixed) >= READABLE) return `rgb(${mixed.r},${mixed.g},${mixed.b})`;
+		}
+		return INK;
+	}
+	const isLight = (color) => brightness(rgba(color)) > .5;
+	const isDark = (color) => brightness(rgba(color)) < .03;
+	/** Whether this is white, or as good as white: the colour of paper. */
+	const isPaper = (color) => {
+		const c = rgba(color);
+		return isGrey(c) && c.a > .9 && brightness(c) > .6;
+	};
+	/** Whether a button of this colour shows the colour itself, as in a paint box. */
+	const isColourful = (color) => !isGrey(rgba(color)) && rgba(color).a > 0;
+	/** @returns {import('./palette.js').Face} the face for a button that the game gives this colour */
+	function faceFor(color) {
+		const c = rgba(color);
+		if (c.a === 0) return FACES.clear;
+		if (isGrey(c)) {
+			const light = brightness(c);
+			return light > .72 || light < .03 ? FACES.rest : FACES.off;
+		}
+		return c.b > 150 && c.g > 130 && c.r < c.g && c.g - c.r > 34 ? FACES.chosen : tinted(c);
+	}
+
+// icons
+	var icons_default = {
+		"adjustments": {
+			"filled": true,
+			"paths": [
+				"M6 3a1 1 0 0 1 .993 .883l.007 .117v3.171a3.001 3.001 0 0 1 0 5.658v7.171a1 1 0 0 1 -1.993 .117l-.007 -.117v-7.17a3.002 3.002 0 0 1 -1.995 -2.654l-.005 -.176l.005 -.176a3.002 3.002 0 0 1 1.995 -2.654v-3.17a1 1 0 0 1 1 -1z",
+				"M12 3a1 1 0 0 1 .993 .883l.007 .117v9.171a3.001 3.001 0 0 1 0 5.658v1.171a1 1 0 0 1 -1.993 .117l-.007 -.117v-1.17a3.002 3.002 0 0 1 -1.995 -2.654l-.005 -.176l.005 -.176a3.002 3.002 0 0 1 1.995 -2.654v-9.17a1 1 0 0 1 1 -1z",
+				"M18 3a1 1 0 0 1 .993 .883l.007 .117v.171a3.001 3.001 0 0 1 0 5.658v10.171a1 1 0 0 1 -1.993 .117l-.007 -.117v-10.17a3.002 3.002 0 0 1 -1.995 -2.654l-.005 -.176l.005 -.176a3.002 3.002 0 0 1 1.995 -2.654v-.17a1 1 0 0 1 1 -1z"
+			]
+		},
+		"alert-triangle": {
+			"filled": true,
+			"paths": ["M12 1.67c.955 0 1.845 .467 2.39 1.247l.105 .16l8.114 13.548a2.914 2.914 0 0 1 -2.307 4.363l-.195 .008h-16.225a2.914 2.914 0 0 1 -2.582 -4.2l.099 -.185l8.11 -13.538a2.914 2.914 0 0 1 2.491 -1.403zm.01 13.33l-.127 .007a1 1 0 0 0 0 1.986l.117 .007l.127 -.007a1 1 0 0 0 0 -1.986l-.117 -.007zm-.01 -7a1 1 0 0 0 -.993 .883l-.007 .117v4l.007 .117a1 1 0 0 0 1.986 0l.007 -.117v-4l-.007 -.117a1 1 0 0 0 -.993 -.883z"]
+		},
+		"arrow-back-up": {
+			"filled": false,
+			"paths": ["M9 14l-4 -4l4 -4", "M5 10h11a4 4 0 1 1 0 8h-1"]
+		},
+		"arrow-down": {
+			"filled": false,
+			"paths": [
+				"M12 5l0 14",
+				"M18 13l-6 6",
+				"M6 13l6 6"
+			]
+		},
+		"arrow-left": {
+			"filled": false,
+			"paths": [
+				"M5 12l14 0",
+				"M5 12l6 6",
+				"M5 12l6 -6"
+			]
+		},
+		"arrow-right": {
+			"filled": false,
+			"paths": [
+				"M5 12l14 0",
+				"M13 18l6 -6",
+				"M13 6l6 6"
+			]
+		},
+		"arrow-up": {
+			"filled": false,
+			"paths": [
+				"M12 5l0 14",
+				"M18 11l-6 -6",
+				"M6 11l6 -6"
+			]
+		},
+		"asterisk": {
+			"filled": false,
+			"paths": [
+				"M12 12l8 -4.5",
+				"M12 12v9",
+				"M12 12l-8 -4.5",
+				"M12 12l8 4.5",
+				"M12 3v9",
+				"M12 12l-8 4.5"
+			]
+		},
+		"ball-tennis": {
+			"filled": false,
+			"paths": [
+				"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0",
+				"M6 5.3a9 9 0 0 1 0 13.4",
+				"M18 5.3a9 9 0 0 0 0 13.4"
+			]
+		},
+		"bed": {
+			"filled": true,
+			"paths": ["M3 6a1 1 0 0 1 .993 .883l.007 .117v6h6v-5a1 1 0 0 1 .883 -.993l.117 -.007h8a3 3 0 0 1 2.995 2.824l.005 .176v8a1 1 0 0 1 -1.993 .117l-.007 -.117v-3h-16v3a1 1 0 0 1 -1.993 .117l-.007 -.117v-11a1 1 0 0 1 1 -1z", "M7 8a2 2 0 1 1 -1.995 2.15l-.005 -.15l.005 -.15a2 2 0 0 1 1.995 -1.85z"]
+		},
+		"bell-ringing": {
+			"filled": true,
+			"paths": [
+				"M17.451 2.344a1 1 0 0 1 1.41 -.099a12.05 12.05 0 0 1 3.048 4.064a1 1 0 1 1 -1.818 .836a10.05 10.05 0 0 0 -2.54 -3.39a1 1 0 0 1 -.1 -1.41z",
+				"M5.136 2.245a1 1 0 0 1 1.312 1.51a10.05 10.05 0 0 0 -2.54 3.39a1 1 0 1 1 -1.817 -.835a12.05 12.05 0 0 1 3.045 -4.065z",
+				"M14.235 19c.865 0 1.322 1.024 .745 1.668a3.992 3.992 0 0 1 -2.98 1.332a3.992 3.992 0 0 1 -2.98 -1.332c-.552 -.616 -.158 -1.579 .634 -1.661l.11 -.006h4.471z",
+				"M12 2c1.358 0 2.506 .903 2.875 2.141l.046 .171l.008 .043a8.013 8.013 0 0 1 4.024 6.069l.028 .287l.019 .289v2.931l.021 .136a3 3 0 0 0 1.143 1.847l.167 .117l.162 .099c.86 .487 .56 1.766 -.377 1.864l-.116 .006h-16c-1.028 0 -1.387 -1.364 -.493 -1.87a3 3 0 0 0 1.472 -2.063l.021 -.143l.001 -2.97a8 8 0 0 1 3.821 -6.454l.248 -.146l.01 -.043a3.003 3.003 0 0 1 2.562 -2.29l.182 -.017l.176 -.004z"
+			]
+		},
+		"bell": {
+			"filled": true,
+			"paths": ["M14.235 19c.865 0 1.322 1.024 .745 1.668a3.992 3.992 0 0 1 -2.98 1.332a3.992 3.992 0 0 1 -2.98 -1.332c-.552 -.616 -.158 -1.579 .634 -1.661l.11 -.006h4.471z", "M12 2c1.358 0 2.506 .903 2.875 2.141l.046 .171l.008 .043a8.013 8.013 0 0 1 4.024 6.069l.028 .287l.019 .289v2.931l.021 .136a3 3 0 0 0 1.143 1.847l.167 .117l.162 .099c.86 .487 .56 1.766 -.377 1.864l-.116 .006h-16c-1.028 0 -1.387 -1.364 -.493 -1.87a3 3 0 0 0 1.472 -2.063l.021 -.143l.001 -2.97a8 8 0 0 1 3.821 -6.454l.248 -.146l.01 -.043a3.003 3.003 0 0 1 2.562 -2.29l.182 -.017l.176 -.004z"]
+		},
+		"brush-off": {
+			"filled": false,
+			"paths": [
+				"M3 17a4 4 0 1 1 4 4h-4v-4",
+				"M21 3a16 16 0 0 0 -9.309 4.704m-1.795 2.212a15.993 15.993 0 0 0 -1.696 3.284",
+				"M21 3a16 16 0 0 1 -4.697 9.302m-2.195 1.786a15.993 15.993 0 0 1 -3.308 1.712",
+				"M3 3l18 18"
+			]
+		},
+		"brush": {
+			"filled": false,
+			"paths": [
+				"M3 21v-4a4 4 0 1 1 4 4h-4",
+				"M21 3a16 16 0 0 0 -12.8 10.2",
+				"M21 3a16 16 0 0 1 -10.2 12.8",
+				"M10.6 9a9 9 0 0 1 4.4 4.4"
+			]
+		},
+		"building-castle": {
+			"filled": false,
+			"paths": ["M15 19v-2a3 3 0 0 0 -6 0v2a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-14h4v3h3v-3h4v3h3v-3h4v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1", "M3 11l18 0"]
+		},
+		"building-hospital": {
+			"filled": false,
+			"paths": [
+				"M3 21l18 0",
+				"M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16",
+				"M9 21v-4a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v4",
+				"M10 9l4 0",
+				"M12 7l0 4"
+			]
+		},
+		"bulb": {
+			"filled": true,
+			"paths": [
+				"M4 11a1 1 0 0 1 .117 1.993l-.117 .007h-1a1 1 0 0 1 -.117 -1.993l.117 -.007h1z",
+				"M12 2a1 1 0 0 1 .993 .883l.007 .117v1a1 1 0 0 1 -1.993 .117l-.007 -.117v-1a1 1 0 0 1 1 -1z",
+				"M21 11a1 1 0 0 1 .117 1.993l-.117 .007h-1a1 1 0 0 1 -.117 -1.993l.117 -.007h1z",
+				"M4.893 4.893a1 1 0 0 1 1.32 -.083l.094 .083l.7 .7a1 1 0 0 1 -1.32 1.497l-.094 -.083l-.7 -.7a1 1 0 0 1 0 -1.414z",
+				"M17.693 4.893a1 1 0 0 1 1.497 1.32l-.083 .094l-.7 .7a1 1 0 0 1 -1.497 -1.32l.083 -.094l.7 -.7z",
+				"M14 18a1 1 0 0 1 1 1a3 3 0 0 1 -6 0a1 1 0 0 1 .883 -.993l.117 -.007h4z",
+				"M12 6a6 6 0 0 1 3.6 10.8a1 1 0 0 1 -.471 .192l-.129 .008h-6a1 1 0 0 1 -.6 -.2a6 6 0 0 1 3.6 -10.8z"
+			]
+		},
+		"cake": {
+			"filled": false,
+			"paths": [
+				"M3 20h18v-8a3 3 0 0 0 -3 -3h-12a3 3 0 0 0 -3 3v8",
+				"M3 14.803c.312 .135 .654 .204 1 .197a2.4 2.4 0 0 0 2 -1a2.4 2.4 0 0 1 2 -1a2.4 2.4 0 0 1 2 1a2.4 2.4 0 0 0 2 1a2.4 2.4 0 0 0 2 -1a2.4 2.4 0 0 1 2 -1a2.4 2.4 0 0 1 2 1a2.4 2.4 0 0 0 2 1c.35 .007 .692 -.062 1 -.197",
+				"M12 4l1.465 1.638a2 2 0 1 1 -3.015 .099l1.55 -1.737"
+			]
+		},
+		"camera": {
+			"filled": true,
+			"paths": ["M15 3a2 2 0 0 1 1.995 1.85l.005 .15a1 1 0 0 0 .883 .993l.117 .007h1a3 3 0 0 1 2.995 2.824l.005 .176v9a3 3 0 0 1 -2.824 2.995l-.176 .005h-14a3 3 0 0 1 -2.995 -2.824l-.005 -.176v-9a3 3 0 0 1 2.824 -2.995l.176 -.005h1a1 1 0 0 0 1 -1a2 2 0 0 1 1.85 -1.995l.15 -.005h6zm-3 7a3 3 0 0 0 -2.985 2.698l-.011 .152l-.004 .15l.004 .15a3 3 0 1 0 2.996 -3.15z"]
+		},
+		"cards": {
+			"filled": true,
+			"paths": [
+				"M10.348 3.169l-7.15 3.113a2 2 0 0 0 -1.03 2.608l4.92 11.895a1.96 1.96 0 0 0 2.59 1.063l7.142 -3.11a2.002 2.002 0 0 0 1.036 -2.611l-4.92 -11.894a1.96 1.96 0 0 0 -2.588 -1.064z",
+				"M16 3a2 2 0 0 1 1.995 1.85l.005 .15v3.5a1 1 0 0 1 -1.993 .117l-.007 -.117v-3.5h-1a1 1 0 0 1 -.117 -1.993l.117 -.007h1z",
+				"M19.08 5.61a1 1 0 0 1 1.31 -.53c.257 .108 .505 .21 .769 .314a2 2 0 0 1 1.114 2.479l-.056 .146l-2.298 5.374a1 1 0 0 1 -1.878 -.676l.04 -.11l2.296 -5.371l-.366 -.148l-.402 -.167a1 1 0 0 1 -.53 -1.312z"
+			]
+		},
+		"check": {
+			"filled": false,
+			"paths": ["M5 12l5 5l10 -10"]
+		},
+		"checkbox": {
+			"filled": false,
+			"paths": ["M9 11l3 3l8 -8", "M20 12v6a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h9"]
+		},
+		"chess": {
+			"filled": true,
+			"paths": ["M12 2a4 4 0 0 1 4 4a5.03 5.03 0 0 1 -.438 2.001l.438 -.001a1 1 0 0 1 .117 1.993l-.117 .007h-1.263l1.24 5.79a1 1 0 0 1 -.747 1.184l-.113 .02l-.117 .006h-6a1 1 0 0 1 -.996 -1.093l.018 -.117l1.24 -5.79h-1.262a1 1 0 0 1 -.117 -1.993l.117 -.007h.438a5.154 5.154 0 0 1 -.412 -1.525l-.02 -.259l-.006 -.216a4 4 0 0 1 4 -4z", "M18 18h-12a1 1 0 0 0 -1 1a2 2 0 0 0 2 2h10a2 2 0 0 0 1.987 -1.768l.011 -.174a1 1 0 0 0 -.998 -1.058z"]
+		},
+		"chevron-down": {
+			"filled": false,
+			"paths": ["M6 9l6 6l6 -6"]
+		},
+		"chevron-left": {
+			"filled": false,
+			"paths": ["M15 6l-6 6l6 6"]
+		},
+		"chevron-right": {
+			"filled": false,
+			"paths": ["M9 6l6 6l-6 6"]
+		},
+		"chevron-up": {
+			"filled": false,
+			"paths": ["M6 15l6 -6l6 6"]
+		},
+		"chevrons-left": {
+			"filled": false,
+			"paths": ["M11 7l-5 5l5 5", "M17 7l-5 5l5 5"]
+		},
+		"chevrons-right": {
+			"filled": false,
+			"paths": ["M7 7l5 5l-5 5", "M13 7l5 5l-5 5"]
+		},
+		"circle-check": {
+			"filled": true,
+			"paths": ["M17 3.34a10 10 0 1 1 -14.995 8.984l-.005 -.324l.005 -.324a10 10 0 0 1 14.995 -8.336zm-1.293 5.953a1 1 0 0 0 -1.32 -.083l-.094 .083l-3.293 3.292l-1.293 -1.292l-.094 -.083a1 1 0 0 0 -1.403 1.403l.083 .094l2 2l.094 .083a1 1 0 0 0 1.226 0l.094 -.083l4 -4l.083 -.094a1 1 0 0 0 -.083 -1.32z"]
+		},
+		"circle-x": {
+			"filled": true,
+			"paths": ["M17 3.34a10 10 0 1 1 -14.995 8.984l-.005 -.324l.005 -.324a10 10 0 0 1 14.995 -8.336zm-6.489 5.8a1 1 0 0 0 -1.218 1.567l1.292 1.293l-1.292 1.293l-.083 .094a1 1 0 0 0 1.497 1.32l1.293 -1.292l1.293 1.292l.094 .083a1 1 0 0 0 1.32 -1.497l-1.292 -1.293l1.292 -1.293l.083 -.094a1 1 0 0 0 -1.497 -1.32l-1.293 1.292l-1.293 -1.292l-.094 -.083z"]
+		},
+		"clipboard": {
+			"filled": true,
+			"paths": ["M17.997 4.17a3 3 0 0 1 2.003 2.83v12a3 3 0 0 1 -3 3h-10a3 3 0 0 1 -3 -3v-12a3 3 0 0 1 2.003 -2.83a4 4 0 0 0 3.997 3.83h4a4 4 0 0 0 3.98 -3.597zm-3.997 -2.17a2 2 0 1 1 0 4h-4a2 2 0 1 1 0 -4z"]
+		},
+		"code": {
+			"filled": false,
+			"paths": [
+				"M7 8l-4 4l4 4",
+				"M17 8l4 4l-4 4",
+				"M14 4l-4 16"
+			]
+		},
+		"coffee": {
+			"filled": false,
+			"paths": [
+				"M3 14c.83 .642 2.077 1.017 3.5 1c1.423 .017 2.67 -.358 3.5 -1c.83 -.642 2.077 -1.017 3.5 -1c1.423 -.017 2.67 .358 3.5 1",
+				"M8 3a2.4 2.4 0 0 0 -1 2a2.4 2.4 0 0 0 1 2",
+				"M12 3a2.4 2.4 0 0 0 -1 2a2.4 2.4 0 0 0 1 2",
+				"M3 10h14v5a6 6 0 0 1 -6 6h-2a6 6 0 0 1 -6 -6v-5",
+				"M16.746 16.726a3 3 0 1 0 .252 -5.555"
+			]
+		},
+		"coin": {
+			"filled": true,
+			"paths": ["M17 3.34a10 10 0 1 1 -15 8.66l.005 -.324a10 10 0 0 1 14.995 -8.336zm-5 2.66a1 1 0 0 0 -1 1a3 3 0 1 0 0 6v2a1.024 1.024 0 0 1 -.866 -.398l-.068 -.101a1 1 0 0 0 -1.732 .998a3 3 0 0 0 2.505 1.5h.161a1 1 0 0 0 .883 .994l.117 .007a1 1 0 0 0 1 -1l.176 -.005a3 3 0 0 0 -.176 -5.995v-2c.358 -.012 .671 .14 .866 .398l.068 .101a1 1 0 0 0 1.732 -.998a3 3 0 0 0 -2.505 -1.501h-.161a1 1 0 0 0 -1 -1zm1 7a1 1 0 0 1 0 2v-2zm-2 -4v2a1 1 0 0 1 0 -2z"]
+		},
+		"copy": {
+			"filled": true,
+			"paths": ["M20.926 7.074a3.67 3.67 0 0 1 1.074 2.593v8.666a3.667 3.667 0 0 1 -3.667 3.667h-8.666a3.667 3.667 0 0 1 -3.667 -3.667v-8.666q 0 -.053 .005 -.102a3.66 3.66 0 0 1 3.662 -3.565h8.666c.973 0 1.905 .386 2.593 1.074", "M17.374 3.514a1 1 0 1 1 -1.748 .972c-.221 -.398 -.342 -.486 -.626 -.486h-10c-.548 0 -1 .452 -1 1v9.998c0 .36 .194 .692 .507 .87a1 1 0 1 1 -.99 1.738a3 3 0 0 1 -1.517 -2.606v-10c0 -1.652 1.348 -3 3 -3h10c1.094 0 1.828 .533 2.374 1.514"]
+		},
+		"crown": {
+			"filled": true,
+			"paths": ["M19 19h-14c-.5 0 -.9 -.3 -1 -.8l-2 -10c0 -.4 .1 -.8 .5 -1.1c.4 -.2 .8 -.2 1.1 0l4.1 3.3l3.4 -5.1c.4 -.6 1.3 -.6 1.7 0l3.4 5.1l4.1 -3.3c.3 -.3 .8 -.3 1.1 0c.4 .2 .5 .6 .5 1.1l-2 10c0 .5 -.5 .8 -1 .8z"]
+		},
+		"device-floppy": {
+			"filled": true,
+			"paths": ["M16 3a1 1 0 0 1 .707 .293l4 4a1 1 0 0 1 .293 .707v10a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12a3 3 0 0 1 3 -3h1v4a1 1 0 0 0 .883 .993l.117 .007h6a1 1 0 0 0 1 -1v-4zm-4 8a2.995 2.995 0 0 0 -2.995 2.898a1 1 0 0 0 -.005 .102a3 3 0 1 0 3 -3m1 -8v3h-4v-3z"]
+		},
+		"device-gamepad-2": {
+			"filled": true,
+			"paths": ["M15.5 4a6 6 0 0 1 5.945 5.187l1.532 7.883a3.3 3.3 0 0 1 -5.632 2.903l-3.776 -3.974l-3.14 .001l-3.719 3.916a3.3 3.3 0 0 1 -5.629 -2.92l1.634 -8.173a6 6 0 0 1 5.885 -4.823zm-7.5 3a1 1 0 0 0 -1 1v1h-1a1 1 0 1 0 0 2h1v1a1 1 0 0 0 2 0v-1h1a1 1 0 0 0 0 -2h-1v-1a1 1 0 0 0 -1 -1m10 2h-4a1 1 0 0 0 0 2h4a1 1 0 0 0 0 -2"]
+		},
+		"device-remote": {
+			"filled": true,
+			"paths": ["M15 2a3 3 0 0 1 3 3v14a3 3 0 0 1 -3 3h-6a3 3 0 0 1 -3 -3v-14a3 3 0 0 1 3 -3h2v1a1 1 0 0 0 .883 .993l.117 .007a1 1 0 0 0 1 -1v-1zm-5 15a1 1 0 0 0 -1 1l.007 .127a1 1 0 0 0 1.993 -.117l-.007 -.127a1 1 0 0 0 -.993 -.883m4 0a1 1 0 0 0 -1 1l.007 .127a1 1 0 0 0 1.993 -.117l-.007 -.127a1 1 0 0 0 -.993 -.883m-4 -3a1 1 0 0 0 -1 1l.007 .127a1 1 0 0 0 1.993 -.117l-.007 -.127a1 1 0 0 0 -.993 -.883m4 0a1 1 0 0 0 -1 1l.007 .127a1 1 0 0 0 1.993 -.117l-.007 -.127a1 1 0 0 0 -.993 -.883m-2 -7a3 3 0 0 0 -2.995 2.824l-.005 .176a3 3 0 1 0 3 -3"]
+		},
+		"dice-5": {
+			"filled": true,
+			"paths": ["M18.333 2c1.96 0 3.56 1.537 3.662 3.472l.005 .195v12.666c0 1.96 -1.537 3.56 -3.472 3.662l-.195 .005h-12.666a3.667 3.667 0 0 1 -3.662 -3.472l-.005 -.195v-12.666c0 -1.96 1.537 -3.56 3.472 -3.662l.195 -.005h12.666zm-2.833 12a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0 -3m-7 0a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0 -3m3.5 -3.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0 -3m-3.5 -3.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0 -3m7 0a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0 -3"]
+		},
+		"door-enter": {
+			"filled": false,
+			"paths": [
+				"M13 12v.01",
+				"M3 21h18",
+				"M5 21v-16a2 2 0 0 1 2 -2h6m4 10.5v7.5",
+				"M21 7h-7m3 -3l-3 3l3 3"
+			]
+		},
+		"door-exit": {
+			"filled": false,
+			"paths": [
+				"M13 12v.01",
+				"M3 21h18",
+				"M5 21v-16a2 2 0 0 1 2 -2h7.5m2.5 10.5v7.5",
+				"M14 7h7m-3 -3l3 3l-3 3"
+			]
+		},
+		"download": {
+			"filled": false,
+			"paths": [
+				"M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2",
+				"M7 11l5 5l5 -5",
+				"M12 4l0 12"
+			]
+		},
+		"ear": {
+			"filled": false,
+			"paths": ["M6 10a7 7 0 1 1 13 3.6a10 10 0 0 1 -2 2a8 8 0 0 0 -2 3a4.5 4.5 0 0 1 -6.8 1.4", "M10 10a3 3 0 1 1 5 2.2"]
+		},
+		"eraser": {
+			"filled": false,
+			"paths": ["M19 20h-10.5l-4.21 -4.3a1 1 0 0 1 0 -1.41l10 -10a1 1 0 0 1 1.41 0l5 5a1 1 0 0 1 0 1.41l-9.2 9.3", "M18 13.3l-6.3 -6.3"]
+		},
+		"eye-closed": {
+			"filled": false,
+			"paths": [
+				"M21 9c-2.4 2.667 -5.4 4 -9 4c-3.6 0 -6.6 -1.333 -9 -4",
+				"M3 15l2.5 -3.8",
+				"M21 14.976l-2.492 -3.776",
+				"M9 17l.5 -4",
+				"M15 17l-.5 -4"
+			]
+		},
+		"eye-off": {
+			"filled": false,
+			"paths": [
+				"M10.585 10.587a2 2 0 0 0 2.829 2.828",
+				"M16.681 16.673a8.717 8.717 0 0 1 -4.681 1.327c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87",
+				"M3 3l18 18"
+			]
+		},
+		"eye": {
+			"filled": true,
+			"paths": ["M12 4c4.29 0 7.863 2.429 10.665 7.154l.22 .379l.045 .1l.03 .083l.014 .055l.014 .082l.011 .1v.11l-.014 .111a.992 .992 0 0 1 -.026 .11l-.039 .108l-.036 .075l-.016 .03c-2.764 4.836 -6.3 7.38 -10.555 7.499l-.313 .004c-4.396 0 -8.037 -2.549 -10.868 -7.504a1 1 0 0 1 0 -.992c2.831 -4.955 6.472 -7.504 10.868 -7.504zm0 5a3 3 0 1 0 0 6a3 3 0 0 0 0 -6"]
+		},
+		"file-export": {
+			"filled": false,
+			"paths": ["M14 3v4a1 1 0 0 0 1 1h4", "M11.5 21h-4.5a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v5m-5 6h7m-3 -3l3 3l-3 3"]
+		},
+		"file-import": {
+			"filled": false,
+			"paths": ["M14 3v4a1 1 0 0 0 1 1h4", "M5 13v-8a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2h-5.5m-9.5 -2h7m-3 -3l3 3l-3 3"]
+		},
+		"flower": {
+			"filled": true,
+			"paths": ["M12 1a4 4 0 0 1 4 4l-.002 .055l.03 -.018a3.97 3.97 0 0 1 2.79 -.455l.237 .056a3.97 3.97 0 0 1 2.412 1.865a4.01 4.01 0 0 1 -1.455 5.461l-.068 .036l.071 .039a4.01 4.01 0 0 1 1.555 5.27l-.101 .186a3.97 3.97 0 0 1 -5.441 1.468l-.03 -.02l.002 .057a4 4 0 0 1 -3.8 3.995l-.2 .005a4 4 0 0 1 -4 -4l.001 -.056l-.029 .019a3.97 3.97 0 0 1 -2.79 .456l-.236 -.056a3.97 3.97 0 0 1 -2.413 -1.865a4.01 4.01 0 0 1 1.453 -5.46l.07 -.038l-.071 -.038a4.01 4.01 0 0 1 -1.555 -5.27l.1 -.187a3.97 3.97 0 0 1 5.444 -1.468l.026 .018v-.055a4 4 0 0 1 3.8 -3.995zm0 8a3 3 0 1 0 0 6a3 3 0 0 0 0 -6"]
+		},
+		"focus-2": {
+			"filled": true,
+			"paths": [
+				"M11.5 12a.5 .5 0 1 0 1 0a.5 .5 0 1 0 -1 0",
+				"M5 12a7 7 0 1 0 14 0a7 7 0 1 0 -14 0",
+				"M12 3l0 2",
+				"M3 12l2 0",
+				"M12 19l0 2",
+				"M19 12l2 0"
+			]
+		},
+		"gauge": {
+			"filled": true,
+			"paths": ["M17 3.34a10 10 0 1 1 -14.995 8.984l-.005 -.324l.005 -.324a10 10 0 0 1 14.995 -8.336zm-.293 3.953a1 1 0 0 0 -1.414 0l-2.59 2.59l-.083 .094l-.068 .1a2.001 2.001 0 0 0 -2.547 1.774l-.005 .149l.005 .15a2 2 0 1 0 3.917 -.701a.968 .968 0 0 0 .195 -.152l2.59 -2.59l.083 -.094a1 1 0 0 0 -.083 -1.32zm-4.707 -1.293a6 6 0 0 0 -6 6a1 1 0 0 0 2 0a4 4 0 0 1 4 -4a1 1 0 0 0 0 -2z"]
+		},
+		"gavel": {
+			"filled": false,
+			"paths": [
+				"M13 10l7.383 7.418c.823 .82 .823 2.148 0 2.967a2.11 2.11 0 0 1 -2.976 0l-7.407 -7.385",
+				"M6 9l4 4",
+				"M13 10l-4 -4",
+				"M3 21h7",
+				"M6.793 15.793l-3.586 -3.586a1 1 0 0 1 0 -1.414l2.293 -2.293l.5 .5l3 -3l-.5 -.5l2.293 -2.293a1 1 0 0 1 1.414 0l3.586 3.586a1 1 0 0 1 0 1.414l-2.293 2.293l-.5 -.5l-3 3l.5 .5l-2.293 2.293a1 1 0 0 1 -1.414 0"
+			]
+		},
+		"gender-bigender": {
+			"filled": false,
+			"paths": [
+				"M7 11a4 4 0 1 0 8 0a4 4 0 1 0 -8 0",
+				"M19 3l-5 5",
+				"M15 3h4v4",
+				"M11 16v6",
+				"M8 19h6"
+			]
+		},
+		"gender-female": {
+			"filled": false,
+			"paths": [
+				"M7 9a5 5 0 1 0 10 0a5 5 0 1 0 -10 0",
+				"M12 14v7",
+				"M9 18h6"
+			]
+		},
+		"gender-male": {
+			"filled": false,
+			"paths": [
+				"M5 14a5 5 0 1 0 10 0a5 5 0 1 0 -10 0",
+				"M19 5l-5.4 5.4",
+				"M19 5h-5",
+				"M19 5v5"
+			]
+		},
+		"ghost": {
+			"filled": true,
+			"paths": ["M12 3a8 8 0 0 1 7.996 7.75l.004 .25l-.001 6.954l.01 .103a2.78 2.78 0 0 1 -1.468 2.618l-.163 .08c-1.053 .475 -2.283 .248 -3.129 -.593l-.137 -.146a.65 .65 0 0 0 -1.024 0a2.65 2.65 0 0 1 -4.176 0a.65 .65 0 0 0 -.512 -.25c-.2 0 -.389 .092 -.55 .296a2.78 2.78 0 0 1 -4.859 -2.005l.008 -.091l.001 -6.966l.004 -.25a8 8 0 0 1 7.996 -7.75zm2.82 10.429a1 1 0 0 0 -1.391 -.25a2.5 2.5 0 0 1 -2.858 0a1 1 0 0 0 -1.142 1.642a4.5 4.5 0 0 0 5.142 0a1 1 0 0 0 .25 -1.392zm-4.81 -4.429l-.127 .007a1 1 0 0 0 .117 1.993l.127 -.007a1 1 0 0 0 -.117 -1.993zm4 0l-.127 .007a1 1 0 0 0 .117 1.993l.127 -.007a1 1 0 0 0 -.117 -1.993z"]
+		},
+		"grid-pattern": {
+			"filled": true,
+			"paths": ["M18 3a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12a3 3 0 0 1 3 -3zm-4 4a1 1 0 0 0 -1 1v1h-2v-1a1 1 0 0 0 -.883 -.993l-.117 -.007a1 1 0 0 0 -1 1v1h-1a1 1 0 0 0 -.993 .883l-.007 .117a1 1 0 0 0 1 1h1v2h-1a1 1 0 0 0 -.993 .883l-.007 .117a1 1 0 0 0 1 1h1v1a1 1 0 0 0 .883 .993l.117 .007a1 1 0 0 0 1 -1v-1h2v1a1 1 0 0 0 .883 .993l.117 .007a1 1 0 0 0 1 -1v-1h1a1 1 0 0 0 .993 -.883l.007 -.117a1 1 0 0 0 -1 -1h-1v-2h1a1 1 0 0 0 .993 -.883l.007 -.117a1 1 0 0 0 -1 -1h-1v-1a1 1 0 0 0 -.883 -.993zm-1 4v2h-2v-2z"]
+		},
+		"hammer-off": {
+			"filled": false,
+			"paths": [
+				"M10.698 10.72l-6.668 6.698a2.091 2.091 0 0 0 0 2.967a2.11 2.11 0 0 0 2.976 0l6.696 -6.676",
+				"M18.713 14.702l2 -2a1 1 0 0 0 0 -1.414l-7.586 -7.586a1 1 0 0 0 -1.414 0l-2 2",
+				"M3 3l18 18"
+			]
+		},
+		"hammer": {
+			"filled": false,
+			"paths": ["M11.414 10l-7.383 7.418a2.091 2.091 0 0 0 0 2.967a2.11 2.11 0 0 0 2.976 0l7.407 -7.385", "M18.121 15.293l2.586 -2.586a1 1 0 0 0 0 -1.414l-7.586 -7.586a1 1 0 0 0 -1.414 0l-2.586 2.586a1 1 0 0 0 0 1.414l7.586 7.586a1 1 0 0 0 1.414 0"]
+		},
+		"hand-finger": {
+			"filled": false,
+			"paths": [
+				"M8 13v-8.5a1.5 1.5 0 0 1 3 0v7.5",
+				"M11 11.5v-2a1.5 1.5 0 1 1 3 0v2.5",
+				"M14 10.5a1.5 1.5 0 0 1 3 0v1.5",
+				"M17 11.5a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1 -6 6h-2h.208a6 6 0 0 1 -5.012 -2.7a69.74 69.74 0 0 1 -.196 -.3c-.312 -.479 -1.407 -2.388 -3.286 -5.728a1.5 1.5 0 0 1 .536 -2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47"
+			]
+		},
+		"hand-stop": {
+			"filled": false,
+			"paths": [
+				"M8 13v-7.5a1.5 1.5 0 0 1 3 0v6.5",
+				"M11 5.5v-2a1.5 1.5 0 1 1 3 0v8.5",
+				"M14 5.5a1.5 1.5 0 0 1 3 0v6.5",
+				"M17 7.5a1.5 1.5 0 0 1 3 0v8.5a6 6 0 0 1 -6 6h-2h.208a6 6 0 0 1 -5.012 -2.7a69.74 69.74 0 0 1 -.196 -.3c-.312 -.479 -1.407 -2.388 -3.286 -5.728a1.5 1.5 0 0 1 .536 -2.022a1.867 1.867 0 0 1 2.28 .28l1.47 1.47"
+			]
+		},
+		"hanger-off": {
+			"filled": false,
+			"paths": ["M14 6a2 2 0 1 0 -4 0m6.506 6.506l3.461 1.922a2 2 0 0 1 1.029 1.749v.823m-2 2h-14a2 2 0 0 1 -2 -2v-.823a2 2 0 0 1 1.029 -1.749l6.673 -3.707", "M3 3l18 18"]
+		},
+		"hanger": {
+			"filled": false,
+			"paths": ["M14 6a2 2 0 1 0 -4 0c0 1.667 .67 3 2 4h-.008l7.971 4.428a2 2 0 0 1 1.029 1.749v.823a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-.823a2 2 0 0 1 1.029 -1.749l7.971 -4.428"]
+		},
+		"heart": {
+			"filled": true,
+			"paths": ["M6.979 3.074a6 6 0 0 1 4.988 1.425l.037 .033l.034 -.03a6 6 0 0 1 4.733 -1.44l.246 .036a6 6 0 0 1 3.364 10.008l-.18 .185l-.048 .041l-7.45 7.379a1 1 0 0 1 -1.313 .082l-.094 -.082l-7.493 -7.422a6 6 0 0 1 3.176 -10.215z"]
+		},
+		"help-circle": {
+			"filled": true,
+			"paths": ["M12 2c5.523 0 10 4.477 10 10a10 10 0 0 1 -19.995 .324l-.005 -.324l.004 -.28c.148 -5.393 4.566 -9.72 9.996 -9.72zm0 13a1 1 0 0 0 -.993 .883l-.007 .117l.007 .127a1 1 0 0 0 1.986 0l.007 -.117l-.007 -.127a1 1 0 0 0 -.993 -.883zm1.368 -6.673a2.98 2.98 0 0 0 -3.631 .728a1 1 0 0 0 1.44 1.383l.171 -.18a.98 .98 0 0 1 1.11 -.15a1 1 0 0 1 -.34 1.886l-.232 .012a1 1 0 0 0 .111 1.994a3 3 0 0 0 1.371 -5.673z"]
+		},
+		"home-heart": {
+			"filled": false,
+			"paths": [
+				"M21 12l-9 -9l-9 9h2v7a2 2 0 0 0 2 2h6",
+				"M9 21v-6a2 2 0 0 1 2 -2h2c.39 0 .754 .112 1.061 .304",
+				"M19 21.5l2.518 -2.58a1.74 1.74 0 0 0 0 -2.413a1.627 1.627 0 0 0 -2.346 0l-.168 .172l-.168 -.172a1.627 1.627 0 0 0 -2.346 0a1.74 1.74 0 0 0 0 2.412l2.51 2.59l0 -.009"
+			]
+		},
+		"horse": {
+			"filled": false,
+			"paths": ["M7 10l-.85 8.507a1.357 1.357 0 0 0 1.35 1.493h.146a2 2 0 0 0 1.857 -1.257l.994 -2.486a2 2 0 0 1 1.857 -1.257h1.292a2 2 0 0 1 1.857 1.257l.994 2.486a2 2 0 0 0 1.857 1.257h.146a1.37 1.37 0 0 0 1.364 -1.494l-.864 -9.506h-8c0 -3 -3 -5 -6 -5l-3 6l2 2l3 -2", "M22 14v-2a3 3 0 0 0 -3 -3"]
+		},
+		"hourglass": {
+			"filled": true,
+			"paths": ["M17 2a2 2 0 0 1 1.995 1.85l.005 .15v2a6.996 6.996 0 0 1 -3.393 6a6.994 6.994 0 0 1 3.388 5.728l.005 .272v2a2 2 0 0 1 -1.85 1.995l-.15 .005h-10a2 2 0 0 1 -1.995 -1.85l-.005 -.15v-2a6.996 6.996 0 0 1 3.393 -6a6.994 6.994 0 0 1 -3.388 -5.728l-.005 -.272v-2a2 2 0 0 1 1.85 -1.995l.15 -.005h10z"]
+		},
+		"id-badge-2": {
+			"filled": false,
+			"paths": [
+				"M7 12h3v4h-3l0 -4",
+				"M10 6h-6a1 1 0 0 0 -1 1v12a1 1 0 0 0 1 1h16a1 1 0 0 0 1 -1v-12a1 1 0 0 0 -1 -1h-6",
+				"M10 4a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -3",
+				"M14 16h2",
+				"M14 12h4"
+			]
+		},
+		"info-circle": {
+			"filled": true,
+			"paths": ["M12 2c5.523 0 10 4.477 10 10a10 10 0 0 1 -19.995 .324l-.005 -.324l.004 -.28c.148 -5.393 4.566 -9.72 9.996 -9.72zm0 9h-1l-.117 .007a1 1 0 0 0 0 1.986l.117 .007v3l.007 .117a1 1 0 0 0 .876 .876l.117 .007h1l.117 -.007a1 1 0 0 0 .876 -.876l.007 -.117l-.007 -.117a1 1 0 0 0 -.764 -.857l-.112 -.02l-.117 -.006v-3l-.007 -.117a1 1 0 0 0 -.876 -.876l-.117 -.007zm.01 -3l-.127 .007a1 1 0 0 0 0 1.986l.117 .007l.127 -.007a1 1 0 0 0 0 -1.986l-.117 -.007z"]
+		},
+		"keyboard": {
+			"filled": true,
+			"paths": ["M20 5a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-16a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3zm-14 8a1 1 0 0 0 -1 1v.01a1 1 0 0 0 2 0v-.01a1 1 0 0 0 -1 -1m12 0a1 1 0 0 0 -1 1v.01a1 1 0 0 0 2 0v-.01a1 1 0 0 0 -1 -1m-7.998 0a1 1 0 0 0 -.004 2l4 .01a1 1 0 0 0 .005 -2zm-4.002 -4a1 1 0 0 0 -1 1v.01a1 1 0 0 0 2 0v-.01a1 1 0 0 0 -1 -1m4 0a1 1 0 0 0 -1 1v.01a1 1 0 0 0 2 0v-.01a1 1 0 0 0 -1 -1m4 0a1 1 0 0 0 -1 1v.01a1 1 0 0 0 2 0v-.01a1 1 0 0 0 -1 -1m4 0a1 1 0 0 0 -1 1v.01a1 1 0 0 0 2 0v-.01a1 1 0 0 0 -1 -1"]
+		},
+		"layers-intersect": {
+			"filled": false,
+			"paths": ["M8 6a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8", "M4 10a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2l0 -8"]
+		},
+		"link": {
+			"filled": true,
+			"paths": [
+				"M15.707 8.293a1 1 0 0 1 0 1.414l-6 6a1 1 0 1 1 -1.414 -1.414l6 -6a1 1 0 0 1 1.414 0",
+				"M19.242 4.757c2.343 2.344 2.342 6.143 -.052 8.534l-.534 .464a1 1 0 1 1 -1.312 -1.51l.483 -.416a4 4 0 0 0 0 -5.657c-1.562 -1.563 -4.095 -1.563 -5.607 -.054l-.463 .536a1 1 0 1 1 -1.514 -1.308l.513 -.59a6 6 0 0 1 8.486 .001",
+				"M6.75 10.338a1 1 0 0 1 -.088 1.411l-.483 .425a3.97 3.97 0 0 0 0 5.649a4.064 4.064 0 0 0 5.678 .038l.34 -.458a1 1 0 1 1 1.606 1.194l-.397 .534l-.1 .114a6.07 6.07 0 0 1 -8.533 0a5.97 5.97 0 0 1 -1.773 -4.247c0 -1.595 .638 -3.124 1.814 -4.284l.524 -.463a1 1 0 0 1 1.411 .087"
+			]
+		},
+		"lock-off": {
+			"filled": false,
+			"paths": [
+				"M15 11h2a2 2 0 0 1 2 2v2m0 4a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2h4",
+				"M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0",
+				"M8 11v-3m.719 -3.289a4 4 0 0 1 7.281 2.289v4",
+				"M3 3l18 18"
+			]
+		},
+		"lock-open": {
+			"filled": false,
+			"paths": [
+				"M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2l0 -6",
+				"M11 16a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
+				"M8 11v-5a4 4 0 0 1 8 0"
+			]
+		},
+		"lock-question": {
+			"filled": false,
+			"paths": [
+				"M15 21h-8a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2h10c.265 0 .518 .052 .75 .145",
+				"M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0",
+				"M8 11v-4a4 4 0 1 1 8 0v4",
+				"M19 22v.01",
+				"M19 19a2.003 2.003 0 0 0 .914 -3.782a1.98 1.98 0 0 0 -2.414 .483"
+			]
+		},
+		"lock-search": {
+			"filled": false,
+			"paths": [
+				"M11.5 21h-4.5a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2h10",
+				"M8 11v-4a4 4 0 1 1 8 0v4",
+				"M15 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+				"M20.2 20.2l1.8 1.8"
+			]
+		},
+		"lock": {
+			"filled": true,
+			"paths": ["M12 2a5 5 0 0 1 5 5v3a3 3 0 0 1 3 3v6a3 3 0 0 1 -3 3h-10a3 3 0 0 1 -3 -3v-6a3 3 0 0 1 3 -3v-3a5 5 0 0 1 5 -5m0 12a2 2 0 0 0 -1.995 1.85l-.005 .15a2 2 0 1 0 2 -2m0 -10a3 3 0 0 0 -3 3v3h6v-3a3 3 0 0 0 -3 -3"]
+		},
+		"map-2": {
+			"filled": false,
+			"paths": [
+				"M12 18.5l-3 -1.5l-6 3v-13l6 -3l6 3l6 -3v7.5",
+				"M9 4v13",
+				"M15 7v5.5",
+				"M21.121 20.121a3 3 0 1 0 -4.242 0c.418 .419 1.125 1.045 2.121 1.879c1.051 -.89 1.759 -1.516 2.121 -1.879",
+				"M19 18v.01"
+			]
+		},
+		"map-pin": {
+			"filled": true,
+			"paths": ["M18.364 4.636a9 9 0 0 1 .203 12.519l-.203 .21l-4.243 4.242a3 3 0 0 1 -4.097 .135l-.144 -.135l-4.244 -4.243a9 9 0 0 1 12.728 -12.728zm-6.364 3.364a3 3 0 1 0 0 6a3 3 0 0 0 0 -6"]
+		},
+		"masks-theater": {
+			"filled": false,
+			"paths": [
+				"M13.192 9h6.616a2 2 0 0 1 1.992 2.183l-.567 6.182a4 4 0 0 1 -3.983 3.635h-1.5a4 4 0 0 1 -3.983 -3.635l-.567 -6.182a2 2 0 0 1 1.992 -2.183",
+				"M15 13h.01",
+				"M18 13h.01",
+				"M15 16.5c1 .667 2 .667 3 0",
+				"M8.632 15.982a4.037 4.037 0 0 1 -.382 .018h-1.5a4 4 0 0 1 -3.983 -3.635l-.567 -6.182a2 2 0 0 1 1.992 -2.183h6.616a2 2 0 0 1 2 2",
+				"M6 8h.01",
+				"M9 8h.01",
+				"M6 12c.764 -.51 1.528 -.63 2.291 -.36"
+			]
+		},
+		"maximize": {
+			"filled": false,
+			"paths": [
+				"M4 8v-2a2 2 0 0 1 2 -2h2",
+				"M4 16v2a2 2 0 0 0 2 2h2",
+				"M16 4h2a2 2 0 0 1 2 2v2",
+				"M16 20h2a2 2 0 0 0 2 -2v-2"
+			]
+		},
+		"message-dots": {
+			"filled": false,
+			"paths": [
+				"M12 11v.01",
+				"M8 11v.01",
+				"M16 11v.01",
+				"M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3l12 0"
+			]
+		},
+		"minimize": {
+			"filled": false,
+			"paths": [
+				"M15 19v-2a2 2 0 0 1 2 -2h2",
+				"M15 5v2a2 2 0 0 0 2 2h2",
+				"M5 15h2a2 2 0 0 1 2 2v2",
+				"M5 9h2a2 2 0 0 0 2 -2v-2"
+			]
+		},
+		"minus": {
+			"filled": false,
+			"paths": ["M5 12l14 0"]
+		},
+		"mood-cry": {
+			"filled": false,
+			"paths": [
+				"M9 10l.01 0",
+				"M15 10l.01 0",
+				"M9.5 15.25a3.5 3.5 0 0 1 5 0",
+				"M17.566 17.606a2 2 0 1 0 2.897 .03l-1.463 -1.636l-1.434 1.606",
+				"M20.865 13.517a8.937 8.937 0 0 0 .135 -1.517a9 9 0 1 0 -9 9c.69 0 1.36 -.076 2 -.222"
+			]
+		},
+		"movie": {
+			"filled": false,
+			"paths": [
+				"M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12",
+				"M8 4l0 16",
+				"M16 4l0 16",
+				"M4 8l4 0",
+				"M4 16l4 0",
+				"M4 12l16 0",
+				"M16 8l4 0",
+				"M16 16l4 0"
+			]
+		},
+		"news": {
+			"filled": false,
+			"paths": [
+				"M16 6h3a1 1 0 0 1 1 1v11a2 2 0 0 1 -4 0v-13a1 1 0 0 0 -1 -1h-10a1 1 0 0 0 -1 1v12a3 3 0 0 0 3 3h11",
+				"M8 8l4 0",
+				"M8 12l4 0",
+				"M8 16l4 0"
+			]
+		},
+		"palette": {
+			"filled": true,
+			"paths": ["M12 2c5.498 0 10 4.002 10 9c0 1.351 -.6 2.64 -1.654 3.576c-1.03 .914 -2.412 1.424 -3.846 1.424h-2.516a1 1 0 0 0 -.5 1.875a1 1 0 0 1 .194 .14a2.3 2.3 0 0 1 -1.597 3.99l-.156 -.009l.068 .004l-.273 -.004c-5.3 -.146 -9.57 -4.416 -9.716 -9.716l-.004 -.28c0 -5.523 4.477 -10 10 -10m-3.5 6.5a2 2 0 0 0 -1.995 1.85l-.005 .15a2 2 0 1 0 2 -2m8 0a2 2 0 0 0 -1.995 1.85l-.005 .15a2 2 0 1 0 2 -2m-4 -3a2 2 0 0 0 -1.995 1.85l-.005 .15a2 2 0 1 0 2 -2"]
+		},
+		"pencil": {
+			"filled": true,
+			"paths": ["M12.085 6.5l5.415 5.415l-8.793 8.792a1 1 0 0 1 -.707 .293h-4a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 .293 -.707zm5.406 -2.698a3.828 3.828 0 0 1 1.716 6.405l-.292 .293l-5.415 -5.415l.293 -.292a3.83 3.83 0 0 1 3.698 -.991"]
+		},
+		"photo": {
+			"filled": true,
+			"paths": ["M8.813 11.612c.457 -.38 .918 -.38 1.386 .011l.108 .098l4.986 4.986l.094 .083a1 1 0 0 0 1.403 -1.403l-.083 -.094l-1.292 -1.293l.292 -.293l.106 -.095c.457 -.38 .918 -.38 1.386 .011l.108 .098l4.674 4.675a4 4 0 0 1 -3.775 3.599l-.206 .005h-12a4 4 0 0 1 -3.98 -3.603l6.687 -6.69l.106 -.095zm9.187 -9.612a4 4 0 0 1 3.995 3.8l.005 .2v9.585l-3.293 -3.292l-.15 -.137c-1.256 -1.095 -2.85 -1.097 -4.096 -.017l-.154 .14l-.307 .306l-2.293 -2.292l-.15 -.137c-1.256 -1.095 -2.85 -1.097 -4.096 -.017l-.154 .14l-5.307 5.306v-9.585a4 4 0 0 1 3.8 -3.995l.2 -.005h12zm-2.99 5l-.127 .007a1 1 0 0 0 0 1.986l.117 .007l.127 -.007a1 1 0 0 0 0 -1.986l-.117 -.007z"]
+		},
+		"player-pause": {
+			"filled": true,
+			"paths": ["M9 4h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h2a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2z", "M17 4h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h2a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2z"]
+		},
+		"player-play": {
+			"filled": true,
+			"paths": ["M6 4v16a1 1 0 0 0 1.524 .852l13 -8a1 1 0 0 0 0 -1.704l-13 -8a1 1 0 0 0 -1.524 .852z"]
+		},
+		"plus": {
+			"filled": false,
+			"paths": ["M12 5l0 14", "M5 12l14 0"]
+		},
+		"pray": {
+			"filled": false,
+			"paths": ["M11 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M7 20h8l-4 -4v-7l4 3l2 -2"]
+		},
+		"prison": {
+			"filled": false,
+			"paths": [
+				"M18 4v16",
+				"M14 4v16",
+				"M6 4v5",
+				"M6 15v5",
+				"M10 4v5",
+				"M11 9h-6v6h6l0 -6",
+				"M10 15v5",
+				"M8 12h-.01"
+			]
+		},
+		"puzzle": {
+			"filled": true,
+			"paths": ["M10 2a3 3 0 0 1 2.995 2.824l.005 .176v1h3a2 2 0 0 1 1.995 1.85l.005 .15v3h1a3 3 0 0 1 .176 5.995l-.176 .005h-1v3a2 2 0 0 1 -1.85 1.995l-.15 .005h-3a2 2 0 0 1 -1.995 -1.85l-.005 -.15v-1a1 1 0 0 0 -1.993 -.117l-.007 .117v1a2 2 0 0 1 -1.85 1.995l-.15 .005h-3a2 2 0 0 1 -1.995 -1.85l-.005 -.15v-3a2 2 0 0 1 1.85 -1.995l.15 -.005h1a1 1 0 0 0 .117 -1.993l-.117 -.007h-1a2 2 0 0 1 -1.995 -1.85l-.005 -.15v-3a2 2 0 0 1 1.85 -1.995l.15 -.005h3v-1a3 3 0 0 1 3 -3z"]
+		},
+		"refresh": {
+			"filled": false,
+			"paths": ["M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4", "M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"]
+		},
+		"run": {
+			"filled": false,
+			"paths": [
+				"M11.007 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
+				"M4 17l5 1l.75 -1.5",
+				"M15 21v-4l-4 -3l1 -6",
+				"M7 12v-3l5 -1l3 3l3 1"
+			]
+		},
+		"school": {
+			"filled": true,
+			"paths": ["M19 13.431v2.569c0 2.398 -3.205 4 -7 4s-7 -1.602 -7 -4v-2.569l5.886 2.354a3 3 0 0 0 2.011 .078l.217 -.078zm2 -2.955l-8.629 3.452a1 1 0 0 1 -.742 0l-10 -4c-.839 -.335 -.839 -1.521 0 -1.856l10 -4a1 1 0 0 1 .245 -.064l.126 -.008l.126 .008a1 1 0 0 1 .245 .064l10.032 4.013l.108 .055l.099 .068l.088 .076l.075 .082l.035 .044l.073 .115l.052 .115l.034 .102l.025 .135l.006 .058l.002 6.065a1 1 0 0 1 -2 0z"]
+		},
+		"scissors": {
+			"filled": false,
+			"paths": [
+				"M3 7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+				"M3 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+				"M8.6 8.6l10.4 10.4",
+				"M8.6 15.4l10.4 -10.4"
+			]
+		},
+		"scuba-mask": {
+			"filled": false,
+			"paths": ["M4 7h12a1 1 0 0 1 1 1v4.5a2.5 2.5 0 0 1 -2.5 2.5h-.5a2 2 0 0 1 -2 -2a2 2 0 1 0 -4 0a2 2 0 0 1 -2 2h-.5a2.5 2.5 0 0 1 -2.5 -2.5v-4.5a1 1 0 0 1 1 -1", "M10 17a2 2 0 0 0 2 2h3.5a5.5 5.5 0 0 0 5.5 -5.5v-9.5"]
+		},
+		"search": {
+			"filled": true,
+			"paths": ["M14 3.072a8 8 0 0 1 2.32 11.834l5.387 5.387a1 1 0 0 1 -1.414 1.414l-5.388 -5.387a8 8 0 1 1 -.905 -13.249"]
+		},
+		"send": {
+			"filled": true,
+			"paths": ["M21.864 3.549l-6.454 17.868a1.55 1.55 0 0 1 -1.41 .903a1.54 1.54 0 0 1 -1.394 -.874l-2.88 -5.759zm-1.414 -1.414l-12.139 12.138l-5.728 -2.864a1.55 1.55 0 0 1 -.903 -1.409c0 -.606 .353 -1.157 .981 -1.44z"]
+		},
+		"settings": {
+			"filled": true,
+			"paths": ["M14.647 4.081a.724 .724 0 0 0 1.08 .448c2.439 -1.485 5.23 1.305 3.745 3.744a.724 .724 0 0 0 .447 1.08c2.775 .673 2.775 4.62 0 5.294a.724 .724 0 0 0 -.448 1.08c1.485 2.439 -1.305 5.23 -3.744 3.745a.724 .724 0 0 0 -1.08 .447c-.673 2.775 -4.62 2.775 -5.294 0a.724 .724 0 0 0 -1.08 -.448c-2.439 1.485 -5.23 -1.305 -3.745 -3.744a.724 .724 0 0 0 -.447 -1.08c-2.775 -.673 -2.775 -4.62 0 -5.294a.724 .724 0 0 0 .448 -1.08c-1.485 -2.439 1.305 -5.23 3.744 -3.745a.722 .722 0 0 0 1.08 -.447c.673 -2.775 4.62 -2.775 5.294 0zm-2.647 4.919a3 3 0 1 0 0 6a3 3 0 0 0 0 -6"]
+		},
+		"shield": {
+			"filled": true,
+			"paths": ["M11.884 2.007l.114 -.007l.118 .007l.059 .008l.061 .013l.111 .034a.993 .993 0 0 1 .217 .112l.104 .082l.255 .218a11 11 0 0 0 7.189 2.537l.342 -.01a1 1 0 0 1 1.005 .717a13 13 0 0 1 -9.208 16.25a1 1 0 0 1 -.502 0a13 13 0 0 1 -9.209 -16.25a1 1 0 0 1 1.005 -.717a11 11 0 0 0 7.531 -2.527l.263 -.225l.096 -.075a.993 .993 0 0 1 .217 -.112l.112 -.034a.97 .97 0 0 1 .119 -.021z"]
+		},
+		"shirt-off": {
+			"filled": false,
+			"paths": ["M8.243 4.252l.757 -.252c0 .43 .09 .837 .252 1.206m1.395 1.472a3 3 0 0 0 4.353 -2.678l6 2v5h-3v3m0 4v1a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1v-8h-3v-5l2.26 -.753", "M3 3l18 18"]
+		},
+		"shirt": {
+			"filled": true,
+			"paths": ["M14.883 3.007l.095 -.007l.112 .004l.113 .017l.113 .03l6 2a1 1 0 0 1 .677 .833l.007 .116v5a1 1 0 0 1 -.883 .993l-.117 .007h-2v7a2 2 0 0 1 -1.85 1.995l-.15 .005h-10a2 2 0 0 1 -1.995 -1.85l-.005 -.15v-7h-2a1 1 0 0 1 -.993 -.883l-.007 -.117v-5a1 1 0 0 1 .576 -.906l.108 -.043l6 -2a1 1 0 0 1 1.316 .949a2 2 0 0 0 3.995 .15l.009 -.24l.017 -.113l.037 -.134l.044 -.103l.05 -.092l.068 -.093l.069 -.08c.056 -.054 .113 -.1 .175 -.14l.096 -.053l.103 -.044l.108 -.032l.112 -.02z"]
+		},
+		"shopping-bag-minus": {
+			"filled": false,
+			"paths": [
+				"M12.5 21h-3.926a3 3 0 0 1 -2.965 -2.544l-1.255 -8.152a2 2 0 0 1 1.977 -2.304h11.339a2 2 0 0 1 1.977 2.304l-.73 4.744",
+				"M9 11v-5a3 3 0 0 1 6 0v5",
+				"M16 19h6"
+			]
+		},
+		"shopping-bag-plus": {
+			"filled": false,
+			"paths": [
+				"M12.5 21h-3.926a3 3 0 0 1 -2.965 -2.544l-1.255 -8.152a2 2 0 0 1 1.977 -2.304h11.339a2 2 0 0 1 1.977 2.304l-.263 1.708",
+				"M16 19h6",
+				"M19 16v6",
+				"M9 11v-5a3 3 0 0 1 6 0v5"
+			]
+		},
+		"shopping-bag-search": {
+			"filled": false,
+			"paths": [
+				"M11.5 21h-2.926a3 3 0 0 1 -2.965 -2.544l-1.255 -8.152a2 2 0 0 1 1.977 -2.304h11.339a2 2 0 0 1 1.977 2.304l-.117 .761",
+				"M9 11v-5a3 3 0 0 1 6 0v5",
+				"M15 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+				"M20.2 20.2l1.8 1.8"
+			]
+		},
+		"shopping-bag": {
+			"filled": false,
+			"paths": ["M6.331 8h11.339a2 2 0 0 1 1.977 2.304l-1.255 8.152a3 3 0 0 1 -2.966 2.544h-6.852a3 3 0 0 1 -2.965 -2.544l-1.255 -8.152a2 2 0 0 1 1.977 -2.304", "M9 11v-5a3 3 0 0 1 6 0v5"]
+		},
+		"sofa": {
+			"filled": false,
+			"paths": [
+				"M4 11a2 2 0 0 1 2 2v1h12v-1a2 2 0 1 1 4 0v5a1 1 0 0 1 -1 1h-18a1 1 0 0 1 -1 -1v-5a2 2 0 0 1 2 -2",
+				"M4 11v-3a3 3 0 0 1 3 -3h10a3 3 0 0 1 3 3v3",
+				"M12 5v9"
+			]
+		},
+		"spy": {
+			"filled": false,
+			"paths": [
+				"M3 11h18",
+				"M5 11v-4a3 3 0 0 1 3 -3h8a3 3 0 0 1 3 3v4",
+				"M4 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+				"M14 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+				"M10 17h4"
+			]
+		},
+		"square": {
+			"filled": false,
+			"paths": ["M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14"]
+		},
+		"stairs-down": {
+			"filled": false,
+			"paths": [
+				"M22 21h-5v-5h-5v-5h-5v-5h-5",
+				"M18 3v7",
+				"M15 7l3 3l3 -3"
+			]
+		},
+		"stairs-up": {
+			"filled": false,
+			"paths": [
+				"M22 6h-5v5h-5v5h-5v5h-5",
+				"M6 10v-7",
+				"M3 6l3 -3l3 3"
+			]
+		},
+		"star": {
+			"filled": false,
+			"paths": ["M12 17.75l-6.172 3.245l1.179 -6.873l-5 -4.867l6.9 -1l3.086 -6.253l3.086 6.253l6.9 1l-5 4.867l1.179 6.873l-6.158 -3.245"]
+		},
+		"sun": {
+			"filled": true,
+			"paths": [
+				"M12 19a1 1 0 0 1 .993 .883l.007 .117v1a1 1 0 0 1 -1.993 .117l-.007 -.117v-1a1 1 0 0 1 1 -1z",
+				"M18.313 16.91l.094 .083l.7 .7a1 1 0 0 1 -1.32 1.497l-.094 -.083l-.7 -.7a1 1 0 0 1 1.218 -1.567l.102 .07z",
+				"M7.007 16.993a1 1 0 0 1 .083 1.32l-.083 .094l-.7 .7a1 1 0 0 1 -1.497 -1.32l.083 -.094l.7 -.7a1 1 0 0 1 1.414 0z",
+				"M4 11a1 1 0 0 1 .117 1.993l-.117 .007h-1a1 1 0 0 1 -.117 -1.993l.117 -.007h1z",
+				"M21 11a1 1 0 0 1 .117 1.993l-.117 .007h-1a1 1 0 0 1 -.117 -1.993l.117 -.007h1z",
+				"M6.213 4.81l.094 .083l.7 .7a1 1 0 0 1 -1.32 1.497l-.094 -.083l-.7 -.7a1 1 0 0 1 1.217 -1.567l.102 .07z",
+				"M19.107 4.893a1 1 0 0 1 .083 1.32l-.083 .094l-.7 .7a1 1 0 0 1 -1.497 -1.32l.083 -.094l.7 -.7a1 1 0 0 1 1.414 0z",
+				"M12 2a1 1 0 0 1 .993 .883l.007 .117v1a1 1 0 0 1 -1.993 .117l-.007 -.117v-1a1 1 0 0 1 1 -1z",
+				"M12 7a5 5 0 1 1 -4.995 5.217l-.005 -.217l.005 -.217a5 5 0 0 1 4.995 -4.783z"
+			]
+		},
+		"switch-horizontal": {
+			"filled": false,
+			"paths": [
+				"M16 3l4 4l-4 4",
+				"M10 7l10 0",
+				"M8 13l-4 4l4 4",
+				"M4 17l9 0"
+			]
+		},
+		"sword": {
+			"filled": false,
+			"paths": ["M20 4v5l-9 7l-4 4l-3 -3l4 -4l7 -9l5 0", "M6.5 11.5l6 6"]
+		},
+		"swords": {
+			"filled": false,
+			"paths": [
+				"M21 3v5l-11 9l-4 4l-3 -3l4 -4l9 -11l5 0",
+				"M5 13l6 6",
+				"M14.32 17.32l3.68 3.68l3 -3l-3.365 -3.365",
+				"M10 5.5l-2 -2.5h-5v5l3 2.5"
+			]
+		},
+		"topology-star-3": {
+			"filled": false,
+			"paths": [
+				"M10 19a2 2 0 1 0 -4 0a2 2 0 0 0 4 0",
+				"M18 5a2 2 0 1 0 -4 0a2 2 0 0 0 4 0",
+				"M10 5a2 2 0 1 0 -4 0a2 2 0 0 0 4 0",
+				"M6 12a2 2 0 1 0 -4 0a2 2 0 0 0 4 0",
+				"M18 19a2 2 0 1 0 -4 0a2 2 0 0 0 4 0",
+				"M14 12a2 2 0 1 0 -4 0a2 2 0 0 0 4 0",
+				"M22 12a2 2 0 1 0 -4 0a2 2 0 0 0 4 0",
+				"M6 12h4",
+				"M14 12h4",
+				"M15 7l-2 3",
+				"M9 7l2 3",
+				"M11 14l-2 3",
+				"M13 14l2 3"
+			]
+		},
+		"torii": {
+			"filled": false,
+			"paths": [
+				"M4 4c5.333 1.333 10.667 1.333 16 0",
+				"M4 8h16",
+				"M12 5v3",
+				"M18 4.5v15.5",
+				"M6 4.5v15.5"
+			]
+		},
+		"trash": {
+			"filled": true,
+			"paths": ["M20 6a1 1 0 0 1 .117 1.993l-.117 .007h-.081l-.919 11a3 3 0 0 1 -2.824 2.995l-.176 .005h-8c-1.598 0 -2.904 -1.249 -2.992 -2.75l-.005 -.167l-.923 -11.083h-.08a1 1 0 0 1 -.117 -1.993l.117 -.007zm-10 4a1 1 0 0 0 -1 1v6a1 1 0 0 0 2 0v-6a1 1 0 0 0 -1 -1m4 0a1 1 0 0 0 -1 1v6a1 1 0 0 0 2 0v-6a1 1 0 0 0 -1 -1", "M14 2a2 2 0 0 1 2 2a1 1 0 0 1 -1.993 .117l-.007 -.117h-4l-.007 .117a1 1 0 0 1 -1.993 -.117a2 2 0 0 1 1.85 -1.995l.15 -.005z"]
+		},
+		"treasure-chest": {
+			"filled": false,
+			"paths": [
+				"M4 19h16a1 1 0 0 0 1 -1v-9a4 4 0 0 0 -4 -4h-10a4 4 0 0 0 -4 4v9a1 1 0 0 0 1 1",
+				"M3 11h18",
+				"M16 5v14",
+				"M8 5v14",
+				"M12 11v2"
+			]
+		},
+		"tree": {
+			"filled": false,
+			"paths": [
+				"M12 13l-2 -2",
+				"M12 12l2 -2",
+				"M12 21v-13",
+				"M9.824 16a3 3 0 0 1 -2.743 -3.69a3 3 0 0 1 .304 -4.833a3 3 0 0 1 4.615 -3.707a3 3 0 0 1 4.614 3.707a3 3 0 0 1 .305 4.833a3 3 0 0 1 -2.919 3.695h-4l-.176 -.005"
+			]
+		},
+		"upload": {
+			"filled": false,
+			"paths": [
+				"M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2",
+				"M7 9l5 -5l5 5",
+				"M12 4l0 12"
+			]
+		},
+		"user-check": {
+			"filled": false,
+			"paths": [
+				"M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0",
+				"M6 21v-2a4 4 0 0 1 4 -4h4",
+				"M15 19l2 2l4 -4"
+			]
+		},
+		"user-off": {
+			"filled": false,
+			"paths": [
+				"M8.18 8.189a4.01 4.01 0 0 0 2.616 2.627m3.507 -.545a4 4 0 1 0 -5.59 -5.552",
+				"M6 21v-2a4 4 0 0 1 4 -4h4c.412 0 .81 .062 1.183 .178m2.633 2.618c.12 .38 .184 .785 .184 1.204v2",
+				"M3 3l18 18"
+			]
+		},
+		"user-x": {
+			"filled": false,
+			"paths": [
+				"M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0",
+				"M6 21v-2a4 4 0 0 1 4 -4h3.5",
+				"M22 22l-5 -5",
+				"M17 22l5 -5"
+			]
+		},
+		"user": {
+			"filled": true,
+			"paths": ["M12 2a5 5 0 1 1 -5 5l.005 -.217a5 5 0 0 1 4.995 -4.783z", "M14 14a5 5 0 0 1 5 5v1a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-1a5 5 0 0 1 5 -5h4z"]
+		},
+		"users": {
+			"filled": false,
+			"paths": [
+				"M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0",
+				"M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2",
+				"M16 3.13a4 4 0 0 1 0 7.75",
+				"M21 21v-2a4 4 0 0 0 -3 -3.85"
+			]
+		},
+		"vaccine": {
+			"filled": false,
+			"paths": [
+				"M17 3l4 4",
+				"M19 5l-4.5 4.5",
+				"M11.5 6.5l6 6",
+				"M16.5 11.5l-6.5 6.5h-4v-4l6.5 -6.5",
+				"M7.5 12.5l1.5 1.5",
+				"M10.5 9.5l1.5 1.5",
+				"M3 21l3 -3"
+			]
+		},
+		"volume-off": {
+			"filled": false,
+			"paths": [
+				"M15 8a5 5 0 0 1 1.912 4.934m-1.377 2.602a5 5 0 0 1 -.535 .464",
+				"M17.7 5a9 9 0 0 1 2.362 11.086m-1.676 2.299a9 9 0 0 1 -.686 .615",
+				"M9.069 5.054l.431 -.554a.8 .8 0 0 1 1.5 .5v2m0 4v8a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l1.294 -1.664",
+				"M3 3l18 18"
+			]
+		},
+		"volume": {
+			"filled": false,
+			"paths": [
+				"M15 8a5 5 0 0 1 0 8",
+				"M17.7 5a9 9 0 0 1 0 14",
+				"M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"
+			]
+		},
+		"wand": {
+			"filled": false,
+			"paths": [
+				"M6 21l15 -15l-3 -3l-15 15l3 3",
+				"M15 6l3 3",
+				"M9 3a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2",
+				"M19 13a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2"
+			]
+		},
+		"world": {
+			"filled": true,
+			"paths": [
+				"M21.165 16a10 10 0 0 1 -8.434 5.973a1 1 0 0 0 .617 -.444a18 18 0 0 0 2.28 -5.528z",
+				"M8.372 16a18 18 0 0 0 2.28 5.53a1 1 0 0 0 .616 .443a10 10 0 0 1 -8.433 -5.973z",
+				"M13.57 16a16 16 0 0 1 -1.57 3.884a16 16 0 0 1 -1.57 -3.884",
+				"M8.034 10a18 18 0 0 0 0 4h-5.832a10 10 0 0 1 -.002 -4z",
+				"M13.952 10a16 16 0 0 1 0 4h-3.904a16 16 0 0 1 0 -4z",
+				"M21.8 10a10.05 10.05 0 0 1 -.002 4h-5.832c.149 -1.329 .149 -2.67 0 -4z",
+				"M11.267 2.027a1 1 0 0 0 -.615 .444a18 18 0 0 0 -2.28 5.529h-5.54a10.01 10.01 0 0 1 8.334 -5.967z",
+				"M12 4.116a16 16 0 0 1 1.57 3.885h-3.14c.34 -1.317 .85 -2.6 1.53 -3.817z",
+				"M12.733 2.026a10.01 10.01 0 0 1 8.435 5.974h-5.54a18 18 0 0 0 -2.28 -5.53a1 1 0 0 0 -.517 -.414z"
+			]
+		},
+		"x": {
+			"filled": false,
+			"paths": ["M18 6l-12 12", "M6 6l12 12"]
+		}
+	};
+
+// src/look/icon-names.js
+/** Our icon, and the game's icons that it replaces: their file names in the folder Icons. */
+	const NAMES = {
+		adjustments: "DialogPermissionMode PermissionMode Preference Rectangle/Admin Rectangle/RoomAdmin",
+		"alert-triangle": "Warning Warning.svg exclamation_triangle.svg",
+		"arrow-back-up": "DialogNormalMode NormalMode Reply.svg Undo",
+		"arrow-down": "South",
+		"arrow-left": "West",
+		"arrow-right": "East",
+		"arrow-up": "North",
+		asterisk: "CensoredWords",
+		"ball-tennis": "Tennis",
+		bed: "Bed Bedroom Room",
+		bell: "Notifications",
+		"bell-ringing": "ServiceBell",
+		brush: "Paint Rectangle/CustomizationOn",
+		"brush-off": "Rectangle/CustomizationOff",
+		"building-castle": "Castle",
+		"building-hospital": "Asylum",
+		bulb: "Lightbulb",
+		cake: "Birthday",
+		camera: "Camera Foto Rectangle/Camera",
+		cards: "ClubCard Poker",
+		check: "Accept Checked ColorSelect",
+		checkbox: "CheckAll",
+		chess: "Chess",
+		"chevron-down": "CaretDown.svg Down Dropdown",
+		"chevron-left": "Prev",
+		"chevron-right": "Next",
+		"chevron-up": "CaretUp.svg Up",
+		"chevrons-left": "Rectangle/PreviousCharacters",
+		"chevrons-right": "Rectangle/NextCharacters",
+		"circle-check": "check_circle.svg",
+		"circle-x": "Remove cross_circle.svg",
+		clipboard: "Paste Paste.svg",
+		code: "Scripts",
+		coffee: "Coffee",
+		coin: "Money",
+		copy: "Copy Copy.svg",
+		"device-floppy": "Save",
+		"device-gamepad-2": "Arcade Rectangle/GameOption",
+		"device-remote": "Remote",
+		"dice-5": "Random WearRandom",
+		"door-exit": "Escape Exit Rectangle/Exit",
+		"door-enter": "ExitToRoom",
+		download: "Download",
+		ear: "Whisper",
+		eraser: "Eraser.svg",
+		eye: "Public Rectangle/Icons0 Rectangle/Icons1",
+		"eye-closed": "Rectangle/Icons2 Rectangle/Icons3",
+		"eye-off": "HiddenItem Private PrivateInvert Visibility",
+		"file-export": "Export",
+		"file-import": "Import",
+		flower: "Flower",
+		"focus-2": "FocusEnabledWarning Rectangle/ClearFocus",
+		gauge: "Difficulty",
+		gavel: "Gavel",
+		"gender-bigender": "Gender Gender.svg GenderInvert",
+		"gender-female": "Female.svg FemaleInvert",
+		"gender-male": "Male.svg MaleInvert",
+		ghost: "GhostList",
+		"grid-pattern": "EditTile",
+		hammer: "Crafting",
+		"hammer-off": "NoCraft",
+		"hand-finger": "Use",
+		"hand-stop": "Kidnap Restriction",
+		hanger: "Wardrobe",
+		"hanger-off": "NoWardrobe",
+		heart: "Arousal Lover",
+		"help-circle": "Question Question_Cyan Question_Yellow",
+		"home-heart": "Family",
+		horse: "Horse",
+		hourglass: "Wait",
+		"id-badge-2": "Title",
+		"info-circle": "Information.svg Introduction info_circle.svg",
+		keyboard: "Keyboard",
+		"layers-intersect": "Layering",
+		link: "Struggle TightenLoosen",
+		lock: "CheckLocked Lock Locked Security",
+		"lock-off": "NoLock",
+		"lock-open": "CheckUnlocked Unlock Unlocked",
+		"lock-question": "LockMenu",
+		"lock-search": "InspectLock",
+		"map-2": "MapTypeAlways MapTypeHybrid MapView Rectangle/MapView RoomTypeHybrid.svg RoomTypeMap.svg",
+		"map-pin": "Here",
+		"masks-theater": "Theater",
+		maximize: "FullscreenEnter.svg",
+		"message-dots": "Chat",
+		minimize: "FullscreenExit.svg",
+		minus: "Minus decrement.svg",
+		"mood-cry": "Crying",
+		movie: "MovieStudio",
+		news: "Changelog",
+		palette: "Color ColorBlocked ColorChange ColorChangeMulti ColorDefault",
+		pencil: "Edit",
+		photo: "Graphics",
+		"player-pause": "Pause.svg",
+		"player-play": "Play.svg Start",
+		plus: "Plus increment.svg",
+		pray: "Kneel Rectangle/Kneel",
+		prison: "Cage Cell",
+		puzzle: "Extensions",
+		refresh: "DressReset Reset Reset.svg",
+		run: "Platform",
+		school: "College",
+		scissors: "Rectangle/Cut",
+		"scuba-mask": "Immersion",
+		search: "Explore Search Search.svg",
+		settings: "General SearchMenu",
+		shield: "Admin",
+		shirt: "Dress Rectangle/Dress",
+		"shirt-off": "Naked",
+		"shopping-bag": "Shop",
+		"shopping-bag-minus": "ShopBuy",
+		"shopping-bag-plus": "ShopSell",
+		"shopping-bag-search": "ShopPreview",
+		sofa: "Couch",
+		spy: "Infiltration",
+		square: "CheckNone",
+		"stairs-down": "StairsDown",
+		"stairs-up": "StairsUp",
+		star: "SuperPowersActive SuperPowersInactive",
+		sun: "Light",
+		"switch-horizontal": "Swap",
+		sword: "KinkyDungeon",
+		swords: "Battle",
+		"topology-star-3": "GGTS GGTS.svg GGTSControl",
+		torii: "Dojo",
+		trash: "Trash",
+		"treasure-chest": "Chest",
+		tree: "Tree",
+		upload: "Upload",
+		user: "Character Rectangle/Profile",
+		"user-check": "RoomWhitelist WhiteList",
+		"user-off": "CharacterOff",
+		"user-x": "BlackList",
+		users: "FriendList Rectangle/CharacterView RoomTypeNormal.svg",
+		vaccine: "Therapy",
+		volume: "Audio Audio1 Audio2 AudioOn",
+		"volume-off": "Audio0 AudioOff",
+		wand: "Magic MagicSchool",
+		world: "Online",
+		x: "Cancel ColorCancel CraftingCancel LockCancel Rectangle/Cancel cross.svg"
+	};
+	/** Icons whose colour says something. */
+	const TINTS = {
+		check: "success",
+		"circle-check": "success",
+		"alert-triangle": "amber",
+		heart: "rose"
+	};
+	/** From the address of a picture of the game to the name of our icon. */
+	const ICON_OF = new Map(Object.entries(NAMES).flatMap(([name, files]) => files.split(" ").map((file) => [`Icons/${file.includes(".") ? file : `${file}.png`}`, name])));
+	const tintOf = (name) => TINTS[name];
+	/** The game's drawings in black that have no icon of ours. Those in colour are not here. */
+	const OWN_LINES = [
+		"Activity",
+		"BedroomBackground",
+		"BlindToggle1",
+		"BlindToggle2",
+		"BlindToggle3",
+		"CollegeBackground",
+		"Diaper",
+		"DiceHide",
+		"DiceTheft",
+		"Dismount",
+		"EditObject",
+		"FogActive",
+		"FogInactive",
+		"Maid",
+		"Management",
+		"Owner",
+		"PickLock",
+		"Refreshsments",
+		"Rest",
+		"SpitOutPacifier",
+		"WinkBoth",
+		"WinkLeft",
+		"WinkNone",
+		"WinkRight"
+	];
+
+// src/look/icons.js
+	const drawings = /* @__PURE__ */ new Map();
+	function drawingOf(name) {
+		let drawing = drawings.get(name);
+		if (!drawing) {
+			const { filled, paths } = icons_default[name];
+			drawings.set(name, drawing = {
+				filled,
+				paths: paths.map((d) => new Path2D(d))
+			});
+		}
+		return drawing;
+	}
+	/** Draws one of our icons, `size` high and wide, around a point. */
+	function drawIcon(ctx, name, x, y, size, color = INK) {
+		const { filled, paths } = drawingOf(name);
+		ctx.save();
+		ctx.translate(x - size / 2, y - size / 2);
+		ctx.scale(size / 24, size / 24);
+		ctx.fillStyle = ctx.strokeStyle = color;
+		ctx.lineWidth = 2;
+		ctx.lineCap = ctx.lineJoin = "round";
+		for (const path of paths) filled ? ctx.fill(path) : ctx.stroke(path);
+		ctx.restore();
+	}
+	/** One of our icons as an address that a stylesheet can use, with some room around it. */
+	function iconAddress(name, color = INK, room = 0) {
+		const { filled, paths } = icons_default[name];
+		const look = filled ? `fill="${color}"` : `fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
+		const lines = paths.map((d) => `<path d="${d}"/>`).join("");
+		const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${[
+			-room,
+			-room,
+			24 + 2 * room,
+			24 + 2 * room
+		].join(" ")}" ${look}>${lines}</svg>`;
+		return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+	}
+	const colorOf = (name) => SIGNALS[tintOf(name)] ?? "#EEF1FB";
+	const iconFor = (url) => ICON_OF.get(url);
+	const SIZE$1 = 180;
+	const light = /* @__PURE__ */ new WeakMap();
+	/**
+	* The game's icons are black lines, made for white paper. Gives the same lines in light, or
+	* the picture itself when it has colours of its own or is light already.
+	* @param {HTMLImageElement | HTMLCanvasElement} picture
+	*/
+	function inLight(picture) {
+		let result = light.get(picture);
+		if (result) return result;
+		result = picture;
+		const scale = Math.min(1, SIZE$1 / Math.max(picture.width, picture.height));
+		const canvas = document.createElement("canvas");
+		canvas.width = Math.max(1, Math.round(picture.width * scale));
+		canvas.height = Math.max(1, Math.round(picture.height * scale));
+		const ctx = canvas.getContext("2d", { willReadFrequently: true });
+		ctx.imageSmoothingQuality = "high";
+		ctx.drawImage(picture, 0, 0, canvas.width, canvas.height);
+		try {
+			const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+			const { data } = image;
+			let solid = 0;
+			let colourful = 0;
+			let dark = 0;
+			for (let i = 0; i < data.length; i += 4) {
+				if (data[i + 3] < 128) continue;
+				const high = Math.max(data[i], data[i + 1], data[i + 2]);
+				const low = Math.min(data[i], data[i + 1], data[i + 2]);
+				solid++;
+				if (high - low > 60) colourful++;
+				if (high < 110) dark++;
+			}
+			if (colourful < solid * .08 && dark > solid * .05) {
+				const [r, g, b] = [
+					1,
+					3,
+					5
+				].map((i) => parseInt(INK.slice(i, i + 2), 16));
+				for (let i = 0; i < data.length; i += 4) {
+					const paper = (data[i] + data[i + 1] + data[i + 2]) / 765;
+					data[i + 3] *= 1 - paper;
+					data[i] = r;
+					data[i + 1] = g;
+					data[i + 2] = b;
+				}
+				ctx.putImageData(image, 0, 0);
+				result = canvas;
+			}
+		} catch {}
+		light.set(picture, result);
+		return result;
+	}
+
+// src/look/css/chat.css
+	var chat_default = "/* The chat: plain words at the side of the room, where it gets dark. */\n\n#chat-room-div {\n  /* The game takes one gap for each part of the panel away from the height of the messages.\n     The space around the parts below adds up to just that. */\n  --gap-size: min(1dvh, 0.5dvw);\n  --button-size: min(6dvh, 3dvw);\n  --base-color: transparent;\n  background: none;\n  box-sizing: border-box;\n  color: var(--bcgo-ink);\n  font-size: 0.68em;\n  isolation: isolate;\n  margin: min(2dvh, 1dvw);\n  position: relative;\n}\n\n/* The room gets dark towards the side, without an edge. */\n#chat-room-div::before {\n  background: linear-gradient(\n    90deg,\n    transparent,\n    rgb(9 11 20 / 32%) 6%,\n    rgb(9 11 20 / 74%) 14%,\n    rgb(9 11 20 / 88%) 22%\n  );\n  content: '';\n  inset: max(-2dvh, -1dvw);\n  left: calc(-140 * var(--bcgo-u));\n  pointer-events: none;\n  position: absolute;\n  z-index: -1;\n}\n\n#chat-room-div > * {\n  margin-bottom: 0;\n}\n\n/* The row of icons above it. What one of them does is written under the row. */\n\n#chat-room-top-menu {\n  background: none;\n  box-sizing: border-box;\n  gap: 0;\n  height: min(9dvh, 4.5dvw);\n  justify-content: space-between;\n  padding: min(0.6dvh, 0.3dvw) min(1.2dvh, 0.6dvw) min(3dvh, 1.5dvw);\n  position: relative;\n}\n\n.chat-room-top-menu-btn {\n  --light-at-rest: 0;\n  --reach-x: 0.35em;\n  --reach-y: 0.35em;\n  position: static;\n\n  &::before {\n    inset: auto;\n    height: min(8dvh, 4dvw);\n    margin: max(-1.3dvh, -0.65dvw);\n    width: min(8dvh, 4dvw);\n  }\n}\n\n.chat-room-top-menu-btn .button-image {\n  height: 100%;\n  left: auto;\n  max-height: none;\n  position: static;\n  transform: none;\n  width: 100%;\n}\n\n.chat-room-top-menu-btn .button-tooltip.button-tooltip {\n  background: none;\n  box-shadow: none;\n  color: var(--bcgo-soft);\n  font-size: 0.72em;\n  inset: auto min(1.2dvh, 0.6dvw) 0 auto;\n  line-height: 1.3;\n  max-width: 100%;\n  overflow: hidden;\n  padding: 0;\n  text-overflow: ellipsis;\n  transform: none;\n}\n\n.chat-room-top-menu-btn[data-color='Limited'] {\n  --light-at-rest: 0.7;\n}\n\n.chat-room-top-menu-btn[data-color='Blocked'] {\n  --light: radial-gradient(closest-side, rgb(248 113 113 / 55%), transparent);\n  --light-at-rest: 1;\n}\n\n/* Getting free */\n\n#chat-room-struggle-bar {\n  background: none;\n  box-sizing: border-box;\n  height: min(6dvh, 3dvw);\n  margin-bottom: var(--gap-size);\n  padding-inline: min(1.4dvh, 0.7dvw);\n}\n\n.chat-room-struggle-label {\n  color: var(--bcgo-ink);\n}\n\n.chat-room-struggle-progress {\n  background: rgb(238 241 251 / 16%);\n  border: 0;\n  border-radius: 1em;\n  height: 0.28em;\n  overflow: hidden;\n}\n\n.chat-room-struggle-progress-fill {\n  background: linear-gradient(90deg, var(--bcgo-violet), var(--bcgo-teal));\n}\n\n.chat-room-struggle-btn {\n  height: 1.9em;\n}\n\n/* Messages */\n\n#TextAreaChatLog#TextAreaChatLog {\n  background: none;\n  border-radius: 0;\n  color: var(--bcgo-ink);\n  line-height: 1.38;\n  margin-bottom: calc(var(--gap-size) * 0.6);\n  scrollbar-color: rgb(167 139 250 / 40%) transparent;\n  scrollbar-width: thin;\n}\n\n#TextAreaChatLog .ChatMessage {\n  border-radius: 0;\n  margin-inline: min(1.2dvh, 0.6dvw);\n  min-height: 1.38em;\n  padding: 0.14em 0.4em;\n}\n\n#TextAreaChatLog .ChatMessageAction,\n#TextAreaChatLog .ChatMessageActivity,\n#TextAreaChatLog .ChatMessageEmote {\n  background: none;\n}\n\n#TextAreaChatLog .ChatMessageAction,\n#TextAreaChatLog .ChatMessageActivity,\n#TextAreaChatLog .ChatMessageNonDialogue,\n#TextAreaChatLog .ChatMessageEnterLeave {\n  color: var(--bcgo-muted);\n  font-size: 0.92em;\n}\n\n#TextAreaChatLog .ChatMessageEmote {\n  color: var(--bcgo-pale);\n}\n\n#TextAreaChatLog[data-colortheme$='2'] .ChatMessage:not(.chat-room-sep) {\n  background: linear-gradient(90deg, rgb(238 241 251 / 18%), transparent 80%) 0 100% / 100% 1px\n    no-repeat;\n}\n\n/* The game's own name colours, made light enough to be read. */\n#TextAreaChatLog#TextAreaChatLog .ChatMessageName {\n  color: var(--label-color, var(--bcgo-ink));\n  font-weight: 600;\n  text-shadow: none;\n\n  @supports (color: oklch(from red l c h)) {\n    color: oklch(from var(--label-color, #e8edfb) max(l, 0.78) c h);\n  }\n}\n\n#TextAreaChatLog#TextAreaChatLog .ChatMessageName:hover {\n  color: var(--bcgo-ink);\n  outline: none;\n  text-decoration: underline;\n  text-shadow: none;\n}\n\n#TextAreaChatLog#TextAreaChatLog .ChatMessageWhisper {\n  background: none;\n  color: var(--bcgo-pale);\n  font-style: normal;\n}\n\n.ReplyButton {\n  background: var(--bcgo-ear) center / 100% no-repeat;\n  color: transparent;\n  height: 0.95em;\n  margin: 0 0.35em 0 0;\n  overflow: hidden;\n  vertical-align: -0.12em;\n  width: 0.95em;\n}\n\n.ChatMessage:not(.ChatMessageWhisper) > .ReplyButton {\n  background-image: var(--bcgo-arrow-back-up);\n}\n\n.ReplyButton:hover {\n  filter: brightness(1.3);\n}\n\n#TextAreaChatLog .chat-room-metadata {\n  color: var(--bcgo-muted);\n  line-height: 1;\n  margin-left: 0.5em;\n  margin-right: 0;\n  padding-top: 0.22em;\n}\n\n/* When it was said, and by which number, shows under the mouse. */\n@media (hover: hover) {\n  #TextAreaChatLog .ChatMessage:not(.chat-room-sep) > .chat-room-metadata {\n    opacity: 0;\n    transition: opacity 0.12s;\n  }\n\n  #TextAreaChatLog .ChatMessage:is(:hover, :focus-within) > .chat-room-metadata {\n    opacity: 1;\n  }\n}\n\n#TextAreaChatLog .chat-room-time {\n  font-size: 0.7em;\n  font-style: normal;\n}\n\n#TextAreaChatLog .chat-room-sender {\n  font-size: 0.5em;\n  opacity: 0.8;\n}\n\n.chat-room-message-reply {\n  background: none;\n  border-left: 1px solid var(--bcgo-light);\n  color: var(--bcgo-muted);\n  line-height: 1.3;\n  margin-block: 0.1em;\n  padding: 0.15em 0.5em;\n}\n\n.chat-room-message-reply::before {\n  content: none;\n}\n\n#TextAreaChatLog .chat-room-message-popup {\n  background: rgb(9 11 20 / 95%);\n  border: 0;\n  box-shadow: 0 0 0.6em 0.5em rgb(9 11 20 / 95%);\n}\n\n#TextAreaChatLog .chat-room-message-popup > button {\n  border: 0;\n  color: var(--bcgo-muted);\n}\n\n#TextAreaChatLog#TextAreaChatLog .chat-room-message-popup > button:hover {\n  background: var(--bcgo-glow);\n  color: var(--bcgo-pale);\n}\n\n.ChatMessage:focus,\n.ChatMessage:has(:focus-visible) {\n  background: linear-gradient(90deg, transparent, rgb(139 92 246 / 22%) 8%, transparent);\n}\n\n#TextAreaChatLog a,\n#TextAreaChatLog#TextAreaChatLog > .chat-room-changelog a,\n#TextAreaChatLog#TextAreaChatLog > .chat-room-mods-list a {\n  color: #8fc2ff;\n}\n\n#TextAreaChatLog a:visited,\n#TextAreaChatLog#TextAreaChatLog > .chat-room-changelog a:visited,\n#TextAreaChatLog#TextAreaChatLog > .chat-room-mods-list a:visited {\n  color: var(--bcgo-pale);\n}\n\n/* The name of the room, above everything that was said in it */\n\n#TextAreaChatLog .chat-room-sep {\n  background: linear-gradient(rgb(11 13 23 / 92%) 78%, rgb(11 13 23 / 0%));\n  border: 0 !important;\n  font-size: 1em;\n  margin-block: 0 0.1em;\n  padding: 0.1em 0.4em 0.5em !important;\n  top: 0;\n}\n\n.chat-room-sep-div {\n  background: none;\n  gap: 0.1em;\n  grid-template-columns: auto min-content;\n  justify-content: start;\n  justify-items: start;\n  margin-right: 0;\n}\n\n#TextAreaChatLog#TextAreaChatLog .chat-room-sep-div > button {\n  background: none;\n  color: var(--bcgo-ink);\n  font-size: 1.42em;\n  font-weight: 300;\n  line-height: 1.25;\n  text-align: left;\n  width: auto;\n}\n\n.chat-room-sep-header.chat-room-sep-header {\n  align-items: baseline;\n  flex-wrap: wrap;\n  justify-content: flex-start;\n}\n\n/* How many are here, next to the name of the room you are in */\n.chat-room-sep-last .chat-room-sep-header::after {\n  color: var(--bcgo-soft);\n  content: var(--bcgo-people, '');\n  font-size: 0.66em;\n  font-weight: 400;\n  margin-left: 0.7em;\n}\n\n.chat-room-sep-collapse.chat-room-sep-collapse[aria-expanded] {\n  background: var(--bcgo-chevron-down) center / 0.75em no-repeat !important;\n  color: transparent !important;\n  min-width: 1.2em;\n  order: 1;\n}\n\n.chat-room-sep-collapse.chat-room-sep-collapse[aria-expanded='false'] {\n  background-image: var(--bcgo-chevron-right) !important;\n}\n\n#TextAreaChatLog#TextAreaChatLog .chat-room-sep-image {\n  align-self: center;\n  background: var(--bcgo-muted);\n  height: 0.6em;\n  margin-right: 0.4em;\n  width: 0.6em;\n}\n\n/* News and the list of addons */\n\n#TextAreaChatLog#TextAreaChatLog > .chat-room-changelog,\n#TextAreaChatLog#TextAreaChatLog > .chat-room-mods-list {\n  background: none;\n  border: 0;\n  border-left: 1px solid var(--bcgo-light);\n  margin-block: 0.4em;\n}\n\n.chat-room-changelog-image {\n  border: 0;\n}\n\n#TextAreaChatLog#TextAreaChatLog .chat-room-changelog-button > .button-label {\n  color: var(--bcgo-pale);\n}\n\n.chat-room-friendrequest-buttons button {\n  background: var(--bcgo-under) 0 100% / 100% 1px no-repeat;\n  border: 0;\n  color: var(--bcgo-pale);\n}\n\n.chat-room-friendrequest-buttons button:hover {\n  background: var(--bcgo-glow);\n}\n\n/* Replying, and the box to write in */\n\n#chat-room-reply-indicator#chat-room-reply-indicator {\n  gap: 0.3em;\n  margin: 0 min(1.4dvh, 0.7dvw) var(--gap-size);\n}\n\n#TextAreaChatLog#TextAreaChatLog ~ #chat-room-reply-indicator > * {\n  background: none;\n  border: 0;\n  color: var(--bcgo-pale);\n  min-height: 1.6em;\n}\n\n#chat-room-reply-indicator-text .button-label {\n  padding-left: 0.5em;\n}\n\n#chat-room-reply-indicator-close::before {\n  background: var(--bcgo-x) center / 60% no-repeat;\n  content: '';\n  display: block;\n  height: 100%;\n}\n\n/* A line to write on */\n#TextAreaChatLog#TextAreaChatLog ~ #chat-room-bot {\n  background: var(--bcgo-under) 0 100% / 100% 1px no-repeat;\n  border: 1px solid transparent;\n  border-width: 1px 0;\n  box-shadow: none;\n  color: var(--bcgo-ink);\n  margin: 0 min(1.4dvh, 0.7dvw) calc(var(--gap-size) * 1.4 - 2px);\n  outline: none;\n}\n\n#TextAreaChatLog#TextAreaChatLog ~ #chat-room-bot:has(#InputChat:focus) {\n  background-image: linear-gradient(90deg, var(--bcgo-light), rgb(167 139 250 / 25%));\n  background-size: 100% 2px;\n}\n\n#TextAreaChatLog#TextAreaChatLog ~ #chat-room-bot:has(#InputChat:invalid) {\n  background-image: linear-gradient(90deg, var(--bcgo-danger), rgb(252 165 165 / 25%));\n}\n\n/* While whispering, soft light lies behind what is written. */\n&[data-bcgo-whisper] #TextAreaChatLog#TextAreaChatLog ~ #chat-room-bot {\n  background:\n    linear-gradient(90deg, var(--bcgo-pale), rgb(201 187 255 / 25%)) 0 100% / 100% 2px no-repeat,\n    linear-gradient(transparent, rgb(139 92 246 / 34%));\n}\n\n#InputChat#InputChat {\n  field-sizing: content; /* one line high, until there is more to say */\n  width: 100%;\n  background: none !important;\n  border: 0;\n  border-radius: 0;\n  box-shadow: none;\n  color: var(--bcgo-ink);\n  padding: calc((var(--button-size) - 1.32em) / 2) 0.4em;\n}\n\n#InputChatLength {\n  color: var(--bcgo-muted);\n  font-size: 0.7em;\n}\n\n#chat-room-buttons-div {\n  border: 0 !important;\n}\n\n#chat-room-buttons-collapse {\n  background: var(--bcgo-chevron-left) center / 1.1em no-repeat;\n  color: transparent;\n  width: 1.5em;\n}\n\n#chat-room-buttons-collapse[aria-expanded='true'] {\n  background-image: var(--bcgo-chevron-right);\n}\n\n#chat-room-buttons {\n  gap: min(0.6dvh, 0.3dvw);\n  padding: min(0.7dvh, 0.35dvw);\n}\n\n.chat-room-button {\n  background: none;\n  height: min(4.6dvh, 2.3dvw);\n  width: min(4.6dvh, 2.3dvw);\n}\n\n.chat-room-button:hover {\n  background: var(--bcgo-glow);\n}\n\n.chat-room-button::before {\n  background-blend-mode: normal;\n  background-color: transparent !important;\n  background-size: 76%;\n  filter: invert(1) hue-rotate(180deg);\n  mask: none !important;\n}\n\n#chat-room-send::before {\n  background: var(--bcgo-send) 45% center / 68% no-repeat !important;\n  filter: none;\n}\n";
+
+// src/look/css/controls.css
+	var controls_default = "/* Buttons, fields and lists on every screen. All files here are put inside one rule for the\n   whole page, and are only there while the look is switched on. Nothing has a box: a button is\n   its word or its icon, and soft light behind it shows what the mouse is on. */\n\nfont-family: var(--bcgo-letters), sans-serif;\n\n--bcgo-glow: radial-gradient(\n  closest-side,\n  rgb(139 92 246 / 64%),\n  rgb(139 92 246 / 29%) 55%,\n  rgb(139 92 246 / 8%) 80%,\n  transparent\n);\n--bcgo-glow-row: linear-gradient(\n  90deg,\n  transparent,\n  rgb(139 92 246 / 42%) 8%,\n  rgb(139 92 246 / 20%) 60%,\n  transparent\n);\n--bcgo-under: linear-gradient(90deg, rgb(238 241 251 / 38%), rgb(238 241 251 / 8%));\n\n/* ------------------------------------------------------------------------- buttons */\n\n[screen-generated],\n.screen,\n.dark-label,\n.light-label {\n  color: var(--bcgo-ink);\n}\n\n.button {\n  --button-color: transparent;\n  --disabled-color: transparent;\n  --hover-color: transparent;\n  --active-color: transparent;\n  --checked-color: transparent;\n}\n\n.button-styling {\n  background: none;\n  border-color: transparent;\n  border-radius: 0;\n  color: var(--bcgo-ink);\n  font-weight: 400;\n  isolation: isolate;\n  transition: color 0.12s;\n\n  /* The light. The game has this part, too: as the dark edge of a button that is pressed. */\n  &::before {\n    background: var(--light, none);\n    border: 0 !important;\n    content: '';\n    inset: calc(-1 * var(--reach-y, 0.14em)) calc(-1 * var(--reach-x, 0.2em));\n    opacity: var(--light-at-rest, 0);\n    pointer-events: none;\n    position: absolute;\n    transition: opacity 0.16s;\n    z-index: -1;\n  }\n}\n\n.button-styling {\n  --light: var(--bcgo-glow);\n}\n\n/* Our icons have some room around them, which small ones do not need. */\n.button-icon,\n.contextual-menu-item .button-image {\n  scale: 1.35;\n}\n\n.button-styling > .button-label {\n  background-color: transparent !important;\n}\n\n/* The words begin next to their icon, so that a column of them has one edge. */\n.button-label-right {\n  text-align: left;\n}\n\n/* Room for the tails of letters such as g and y, which the game cuts off. */\n.button-label-center,\n.button-label-left,\n.button-label-right,\n.layering-pair-text,\n#dialog-activity-status,\n#dialog-crafted-status,\n#dialog-crafted-footer,\n[id^='key-name-'],\n[id^='key-contexts-'],\n#chat-search-search-menu .element-settings-label.element-settings-label,\n#chat-search-room-grid .chat-search-room .chat-search-room-name {\n  margin-block: -0.2em;\n  padding-block: 0.2em;\n}\n\n/* What is chosen keeps some of the light. */\n.button-styling[aria-checked='true'],\n.button-styling[aria-selected='true'],\n.button-styling[aria-expanded='true'] {\n  --light-at-rest: 0.62;\n  color: var(--bcgo-pale);\n}\n\n@media (hover: hover) {\n  .button-styling:hover:not(:disabled, [aria-disabled='true']) {\n    --light-at-rest: 1;\n    color: var(--bcgo-pale);\n  }\n}\n\n.button-styling:active,\n.button-styling[data-active] {\n  --light-at-rest: 0.7;\n}\n\n.button-styling:disabled,\n.button-styling[aria-disabled='true'] {\n  background: none !important;\n  color: rgb(142 152 184 / 70%);\n}\n\n.button-styling:disabled > .button-image,\n.button-styling[aria-disabled='true'] > .button-image {\n  opacity: 0.4;\n}\n\n.button:focus-visible {\n  border-radius: 0.2em;\n  box-shadow: none;\n  outline: 2px solid var(--bcgo-light);\n}\n\n.button-tooltip,\n[role='tooltip'] {\n  background: rgb(9 11 20 / 93%);\n  border: 0;\n  border-radius: 0.6em;\n  box-shadow: 0 0 0.9em 0.7em rgb(9 11 20 / 93%);\n  color: var(--bcgo-ink);\n}\n\n/* Our own words that can be pressed */\n.bcgo-word {\n  align-items: center;\n  background: none;\n  border: 0;\n  color: var(--bcgo-ink);\n  cursor: pointer;\n  display: inline-flex;\n  font: inherit;\n  gap: 0.5em;\n  isolation: isolate;\n  padding: 0;\n  position: relative;\n  text-align: left;\n  transition: color 0.12s;\n  white-space: nowrap;\n\n  &::before {\n    background: var(--bcgo-glow);\n    content: '';\n    inset: -0.12em -1.1em;\n    opacity: 0;\n    pointer-events: none;\n    position: absolute;\n    transition: opacity 0.16s;\n    z-index: -1;\n  }\n\n  &[aria-pressed='true'] {\n    color: var(--bcgo-pale);\n  }\n\n  &:focus-visible {\n    border-radius: 0.2em;\n    outline: 2px solid var(--bcgo-light);\n    outline-offset: 0.15em;\n  }\n\n  &:disabled {\n    cursor: default;\n  }\n\n  &[hidden] {\n    display: none;\n  }\n}\n\n@media (hover: hover) {\n  .bcgo-word:hover:not(:disabled) {\n    color: var(--bcgo-pale);\n\n    &::before {\n      opacity: 1;\n    }\n  }\n}\n\n/* ------------------------------------------------------- fields, lists, ticks, sliders */\n\n/* A field is a line to write on. */\ninput:not([type='range'], [type='checkbox'], [type='radio'], [type='color']),\ntextarea,\nselect,\n.custom-select {\n  background: var(--bcgo-under) 0 100% / 100% 1px no-repeat;\n  border: 0;\n  border-radius: 0;\n  color: var(--bcgo-ink);\n  color-scheme: dark;\n  outline: none;\n  transition: background-size 0.2s;\n}\n\n:is(input, textarea, select):focus:not([type='range'], [type='checkbox']) {\n  background-image: linear-gradient(90deg, var(--bcgo-light), rgb(167 139 250 / 25%));\n  background-size: 100% 2px;\n}\n\n:is(input, textarea)::placeholder {\n  color: var(--bcgo-muted);\n  opacity: 1;\n}\n\n:is(input, textarea, select):disabled {\n  color: var(--bcgo-muted);\n  opacity: 1;\n}\n\n:is(input, textarea, select):invalid:not(:disabled, :read-only) {\n  background-image: linear-gradient(90deg, var(--bcgo-danger), rgb(252 165 165 / 20%));\n  background-size: 100% 2px;\n  box-shadow: none;\n}\n\nselect:hover:not(:disabled) {\n  color: var(--bcgo-pale);\n}\n\noption {\n  background: #0f1220;\n  color: var(--bcgo-ink);\n}\n\n/* A ring, with a tick in it when it is on */\n.checkbox,\ninput[type='checkbox'] {\n  appearance: none;\n  background: none;\n  border: 0;\n  position: relative;\n}\n\n.checkbox::before,\ninput[type='checkbox']::before {\n  background: none;\n  border: max(1px, 0.055em) solid rgb(238 241 251 / 45%);\n  border-radius: 50%;\n  box-sizing: border-box;\n  clip-path: none;\n  content: '';\n  display: block !important;\n  height: auto;\n  inset: 13%;\n  position: absolute;\n  transform: none;\n  transition:\n    border-color 0.12s,\n    box-shadow 0.16s;\n  visibility: visible;\n  width: auto;\n}\n\n.checkbox:hover,\ninput[type='checkbox']:hover {\n  background: none;\n}\n\n.checkbox:hover:not(:disabled)::before,\ninput[type='checkbox']:hover:not(:disabled)::before {\n  border-color: var(--bcgo-pale);\n  box-shadow: 0 0 0.6em 0.25em rgb(139 92 246 / 60%);\n}\n\n.checkbox:checked,\ninput[type='checkbox']:checked {\n  background: var(--bcgo-tick) 54% 40% / 84% no-repeat;\n}\n\n.checkbox:checked::before,\ninput[type='checkbox']:checked::before {\n  background: none;\n  border-color: rgb(94 234 212 / 38%);\n}\n\n.checkbox:disabled,\ninput[type='checkbox']:disabled {\n  opacity: 0.45;\n}\n\n.range-input::-webkit-slider-runnable-track {\n  background: rgb(238 241 251 / 24%);\n  border: 0;\n  border-radius: 1em;\n  height: 0.12em;\n}\n\n.range-input::-moz-range-track {\n  background: rgb(238 241 251 / 24%);\n  border: 0;\n  border-radius: 1em;\n  height: 0.12em;\n}\n\n.range-input::-moz-range-progress {\n  background: var(--bcgo-light);\n  border-radius: 1em;\n  height: 0.12em;\n}\n\n.range-input:not([data-thumb])::-webkit-slider-thumb {\n  background: var(--bcgo-pale);\n  border: 0;\n  border-radius: 50%;\n  box-shadow: 0 0 0.7em 0.2em rgb(139 92 246 / 70%);\n  height: 0.6em;\n  margin-top: -0.24em;\n  width: 0.6em;\n}\n\n.range-input:not([data-thumb])::-moz-range-thumb {\n  background: var(--bcgo-pale);\n  border: 0;\n  border-radius: 50%;\n  box-shadow: 0 0 0.7em 0.2em rgb(139 92 246 / 70%);\n  height: 0.6em;\n  width: 0.6em;\n}\n\n.scroll-box,\ntextarea {\n  scrollbar-color: rgb(167 139 250 / 45%) transparent;\n  scrollbar-width: thin;\n}\n\n.dropdown {\n  background: linear-gradient(rgb(11 13 23 / 98%) 90%, rgb(11 13 23 / 80%));\n  border: 0;\n  box-shadow: 0 1.2em 2.5em rgb(0 0 0 / 60%);\n  color: var(--bcgo-ink);\n}\n\n.dropdown-checkbox-grid:hover {\n  color: var(--bcgo-pale);\n}\n";
+
+// src/look/css/dialogs.css
+	var dialogs_default = "/* What opens next to somebody who was clicked, and everything that pops up. */\n\n.dialog-status,\n.dialog-crafted-info,\n#dialog-owner-rules-grid {\n  color: var(--bcgo-ink);\n}\n\n/* What can be said or done: a list of words */\n.dialog-dialog-button {\n  --light: var(--bcgo-glow-row);\n  --reach-x: 0.8em;\n  --reach-y: 0px;\n  text-align: left;\n}\n\n/* Pictures of faces are black lines, except for a few red signs. */\n:is(.dialog-expression-grid, #dialog-expression-menu-left) .button-image {\n  filter: invert(1) hue-rotate(180deg);\n}\n\n/* Things to choose from: a picture in soft grey light, with its name under it */\n.dialog-grid-button:has(.button-image):not(\n    .dialog-dialog-button,\n    .dialog-expression-grid .dialog-grid-button\n  ) {\n  --plate: #9aa2b8;\n  --light: linear-gradient(var(--plate), var(--plate));\n  --light-at-rest: 1;\n\n  &::before {\n    inset: 0 0 13%;\n    mask:\n      linear-gradient(90deg, transparent, #000 13%, #000 87%, transparent),\n      linear-gradient(transparent, #000 13%, #000 87%, transparent);\n    mask-composite: intersect;\n    transition: none;\n  }\n\n  /* The soft light, around the picture */\n  &::after {\n    background: var(--bcgo-glow);\n    content: '';\n    inset: -16% -26%;\n    opacity: 0;\n    pointer-events: none;\n    position: absolute;\n    transition: opacity 0.16s;\n    z-index: -2;\n  }\n\n  &[aria-checked='true'] {\n    --plate: #b3a6ea;\n\n    &::after {\n      opacity: 0.8;\n    }\n  }\n\n  &[aria-disabled='true']::before,\n  &:disabled::before {\n    opacity: 0.55;\n  }\n\n  > .button-label {\n    background: linear-gradient(transparent, rgb(9 11 20 / 72%) 34%) !important;\n    bottom: 0;\n    box-sizing: border-box;\n    left: 0;\n    padding: 0.55em 0.2em 0.25em;\n    width: 100%;\n  }\n}\n\n@media (hover: hover) {\n  .dialog-grid-button:hover:not(:disabled, [aria-disabled='true'])::after {\n    opacity: 1 !important;\n  }\n}\n\n.dialog-grid-button[data-craft] > .button-label {\n  color: var(--bcgo-amber);\n}\n\n.dialog-grid-button.dialog-grid-button[data-permission='Favorite']:has(.button-image) {\n  --plate: #83c9ad;\n}\n\n.dialog-grid-button.dialog-grid-button[data-permission='Limited']:has(.button-image) {\n  --plate: #dba56b;\n}\n\n.dialog-grid-button.dialog-grid-button[data-permission='Block']:has(.button-image) {\n  --plate: #d47f86;\n}\n\n/* The parts of somebody that can be clicked: a small ring for each */\n\n.dialog-focus-grid [role='radiogroup'] {\n  border: 0;\n}\n\n.dialog-focus-grid [role='radio'] {\n  --ring: rgb(238 241 251 / 55%);\n  background: radial-gradient(\n    circle closest-side,\n    transparent 0.09em,\n    var(--ring) 0.11em 0.15em,\n    transparent 0.18em\n  );\n  border: 0;\n}\n\n.dialog-focus-grid [role='radio'][data-blocked] {\n  --ring: rgb(252 165 165 / 85%);\n}\n\n.dialog-focus-grid [role='radio'][data-equipped] {\n  --ring: rgb(252 211 77 / 85%);\n}\n\n.dialog-focus-grid [role='radio']:hover,\n.dialog-focus-grid [role='radio'][aria-checked='true'] {\n  background: var(--bcgo-glow);\n  border: 0;\n}\n\n/* Small menus of the right mouse button */\n\n.contextual-menu,\n.contextual-menu[data-colortheme^='dark'],\n.contextual-menu[data-colortheme^='dark'] .contextual-menu {\n  background: rgb(11 13 23 / 96%);\n  border: 0;\n  border-radius: 0.8em;\n  box-shadow: 0 0 1.6em 0.9em rgb(11 13 23 / 96%);\n  color: var(--bcgo-ink);\n}\n\n.contextual-menu .contextual-menu-item:hover:not([disabled], [aria-disabled='true']),\n.contextual-menu[data-colortheme^='dark']\n  .contextual-menu-item:hover:not([disabled], [aria-disabled='true']) {\n  background: var(--bcgo-glow-row);\n}\n\n.contextual-menu-section {\n  color: var(--bcgo-muted);\n}\n\n.contextual-menu .contextual-menu-separator {\n  background: linear-gradient(90deg, rgb(238 241 251 / 24%), transparent) !important;\n}\n\n/* Notices at the top left */\n\n.toast-container {\n  --accent-error: var(--bcgo-danger);\n  --accent-info: #8fc2ff;\n  --accent-success: var(--bcgo-success);\n  --accent-warning: var(--bcgo-amber);\n  --bg-error: linear-gradient(90deg, rgb(9 11 20 / 95%) 70%, rgb(9 11 20 / 60%));\n  --bg-info: linear-gradient(90deg, rgb(9 11 20 / 95%) 70%, rgb(9 11 20 / 60%));\n  --bg-success: linear-gradient(90deg, rgb(9 11 20 / 95%) 70%, rgb(9 11 20 / 60%));\n  --bg-warning: linear-gradient(90deg, rgb(9 11 20 / 95%) 70%, rgb(9 11 20 / 60%));\n}\n\n.toast {\n  border: 0;\n  border-left: 0.12em solid var(--accent-color);\n  border-radius: 0;\n  box-shadow: 0 0 1.4em 0.5em rgb(9 11 20 / 55%);\n  color: var(--bcgo-ink);\n}\n\n.toast-title {\n  color: var(--accent-color);\n}\n\n.toast .progress-bar {\n  accent-color: var(--accent-color);\n  background: transparent;\n  color: var(--accent-color);\n  opacity: 0.6;\n}\n\n.toast .progress-bar::-webkit-progress-bar {\n  background: transparent;\n}\n\n.toast .progress-bar::-webkit-progress-value {\n  background: var(--accent-color);\n}\n\n.toast .progress-bar::-moz-progress-bar {\n  background: var(--accent-color);\n}\n\n.bc-fullscreen-button {\n  background: none;\n  border: 0;\n  filter: drop-shadow(0 0 0.3em rgb(9 11 20 / 90%));\n}\n\n.screen-loading {\n  background: #0b0d17;\n  color: var(--bcgo-ink);\n  text-shadow: none;\n}\n";
+
+// src/look/css/pages.css
+	var pages_default = "/* Pages that are made of the page's own parts, one after the other. They lie in the dark, so\n   black text is light, and pale paper is not there at all. */\n\n/* The row of buttons at the top is smaller. One --bcgo-u is one pixel of the game's picture. */\n.screen-header,\n.screen-hgroup,\n.dialog-root {\n  --menu-button-size: calc(70 * var(--bcgo-u));\n}\n\ndialog::backdrop {\n  background: rgb(9 11 20 / 66%);\n}\n\ndialog:focus {\n  outline: none;\n}\n\n/* What lies over a page has no edge: the page gets dark around it. */\n.friend-list-actions-menu,\n.friend-list-beep-dialog,\n#keybind-modal,\n#keybind-help-sheet,\n#preference-scripts-help-overlay,\n#wardrobe-preview-overlay,\n#chat-room-map-view-dialog-menu,\n#color-picker.color-picker-root,\n#color-picker.room-custom-color-picker,\n#color-picker.chat-room-map-view-color-picker,\n.color-picker-dropdown > [role='menu'] {\n  background: rgb(9 11 20 / 95%);\n  border: 0;\n  box-shadow: 0 0 1.6em 1.2em rgb(9 11 20 / 95%);\n  color: var(--bcgo-ink);\n}\n\n/* Lists that open */\n\n.searchable-dropdown {\n  --active-color: rgb(139 92 246 / 40%);\n  --background-color: #0c0e19;\n  --border-color: transparent;\n  --disabled-color: rgb(154 166 198 / 60%);\n  --disabled-text-color: var(--bcgo-muted);\n  --empty-color: var(--bcgo-muted);\n  --header-color: #0c0e19;\n  --hover-color: rgb(139 92 246 / 30%);\n  --placeholder-color: var(--bcgo-muted);\n  --selected-color: rgb(139 92 246 / 26%);\n  color: var(--bcgo-ink);\n}\n\n.searchable-dropdown-trigger {\n  background: var(--bcgo-under) 0 100% / 100% 1px no-repeat;\n  color: var(--bcgo-ink);\n}\n\n.searchable-dropdown-trigger:hover:not(:disabled) {\n  background-color: transparent;\n  color: var(--bcgo-pale);\n}\n\n.searchable-dropdown-trigger:disabled {\n  background-color: transparent;\n}\n\n.searchable-dropdown-popup {\n  box-shadow: 0 0.6em 1.4em 0.6em rgb(9 11 20 / 90%);\n}\n\n.element-button-group {\n  background: none;\n  border: 0;\n  overflow: visible;\n}\n\n.element-button-group-button {\n  background: none;\n  border-color: transparent;\n}\n\n.element-button-group-button:disabled {\n  opacity: 0.5;\n}\n\n.element-button-group-button[aria-checked='true'] {\n  border-color: transparent !important;\n}\n\n/* Preferences */\n\n#preference-subscreen-hgroup,\n#chatroom-admin-subscreen-hgroup,\n#chat-admin-screen-hgroup,\n#chat-block-item-screen,\n#chat-block-item-screen-hgroup,\n#online-profile-screen-hgroup,\n#title-subscreen-hgroup,\n#disclaimer-screen-h1,\n.disclaimer-text,\n.preference-scripts-text,\n.room-custom-intro,\n.room-custom-hint {\n  color: var(--bcgo-ink);\n}\n\n[id^='preference'] {\n  color: var(--bcgo-ink);\n}\n\n.screen-hgroup h1 {\n  font-size: 1.3em;\n  font-weight: 300;\n}\n\n.preference-button-grid .button-label {\n  font-size: 1.05em;\n}\n\n.preference-settings-divider {\n  border-bottom-color: rgb(238 241 251 / 14%);\n}\n\n/* The line under the mouse lights up. No line has a background of its own. */\n.preference-settings-grid.preference-settings-grid.preference-settings-grid > * {\n  background: none;\n\n  &:hover {\n    background: linear-gradient(90deg, transparent, rgb(139 92 246 / 22%) 6%, transparent);\n  }\n}\n\n.preference-difficulty-level-selected {\n  --light-at-rest: 0.62;\n  color: var(--bcgo-pale);\n}\n\n.preference-difficulty-change-disabled {\n  background: none;\n  color: var(--bcgo-muted);\n}\n\n.preference-settings-word-pair {\n  background: var(--bcgo-under) 0 100% / 100% 1px no-repeat;\n  border: 0;\n}\n\n.preference-visibility-warning {\n  background: none;\n  border: 0;\n  color: var(--bcgo-amber);\n}\n\n.preference-visibility-preview,\n.preference-visibility-preview-label {\n  border: 0;\n}\n\n.preference-visibility-locked,\n#preference-general-hardcore-warning,\n#preference-scripts-warning-title,\n#title-subscreen-status {\n  color: var(--bcgo-danger);\n}\n\n.preference-scripts-row-divider {\n  border-top-color: rgb(238 241 251 / 14%);\n}\n\n.preference-scripts-column-divider {\n  border-left-color: rgb(238 241 251 / 14%);\n}\n\n#keybind-main-content {\n  --border-color: rgb(238 241 251 / 14%);\n  --conflict-color: var(--bcgo-danger);\n  --text-color: var(--bcgo-ink);\n}\n\n#keybind-search-input,\n#keybind-search-mode-dropdown {\n  border: 0;\n}\n\n/* Titles */\n\n.title-button[active] {\n  --light-at-rest: 0.62;\n  color: var(--bcgo-pale);\n}\n\n/* Friends and messages */\n\n#friend-list-subscreen {\n  --border-color: rgb(238 241 251 / 14%);\n  --image-color: var(--bcgo-ink);\n  --inactive-button-color: transparent;\n  --text-color: var(--bcgo-ink);\n\n  background: rgb(9 11 20 / 86%);\n  border: 0;\n}\n\n#friend-list-search-input {\n  height: min(5.6dvh, 2.8dvw);\n}\n\n.friend-list-row:hover,\n.friend-list-link:hover,\n.friend-list-link:hover * {\n  color: var(--bcgo-pale);\n}\n\n.friend-list-row:hover .friend-list-icon-monochrome {\n  background-color: var(--bcgo-pale);\n}\n\n.friend-list-pending,\n.friend-list-link:disabled,\n.friend-list-link:disabled * {\n  color: var(--bcgo-muted);\n}\n\n.friend-list-beep-dialog {\n  --hint-color: var(--bcgo-muted);\n}\n\n.friend-list-beep-chat-log {\n  background: none;\n}\n\n.friend-list-beep-chat-input-field {\n  border: 0;\n}\n\n.friend-list-beep-chat-send::before {\n  background: var(--bcgo-light);\n}\n\n.friend-list-beep-scroll-btn,\n.friend-list-beep-scroll-btn:hover,\n.friend-list-beep-chat-actions,\n.friend-list-beep-reply-preview,\n.friend-list-beep-reaction-picker {\n  background: #10121f;\n  border-color: transparent;\n  color: var(--bcgo-ink);\n}\n\n.friend-list-beep-chat-quote {\n  background: none;\n  border-left-color: var(--bcgo-light);\n}\n\n.friend-list-beep-unread-badge {\n  background: var(--bcgo-violet);\n}\n\n.friend-list-beep-reaction-chip[aria-checked='true'] {\n  background: var(--bcgo-glow);\n  color: var(--bcgo-pale);\n}\n\n.friend-list-beep-chat-toolbar-btn:not([aria-disabled='true']):hover,\n.friend-list-beep-reaction-chip:not([aria-disabled='true']):hover,\n.friend-list-beep-chat-entry:hover .friend-list-beep-chat-type-message,\n.friend-list-beep-chat-entry:focus-within .friend-list-beep-chat-type-message {\n  background: rgb(139 92 246 / 18%);\n}\n\n.friend-list-beep-chat-sender {\n  text-shadow: none;\n}\n\n/* Colours */\n\n#chat-room-map-view-color-picker-backdrop#chat-room-map-view-color-picker-backdrop {\n  background: #0c0e19;\n}\n\n#color-picker .screen-hgroup.screen-hgroup.screen-hgroup.screen-hgroup,\n#color-picker .color-picker.color-picker label > span {\n  color: var(--bcgo-ink) !important;\n}\n\n.color-picker-dropdown > output,\n.color-picker-dropdown > [role='menu'] label > span {\n  background-color: transparent;\n  border-color: transparent;\n  color: var(--bcgo-ink);\n  text-shadow: none;\n}\n\n.color-picker > *:nth-child(5) select {\n  color: var(--bcgo-ink) !important;\n}\n\n/* The order of layers */\n\n#layering {\n  background: none;\n}\n\n#layering fieldset {\n  border-color: transparent;\n}\n\n#layering :is(h1, h2, legend) {\n  text-align: left;\n}\n\n#layering :is(h2, legend) {\n  color: var(--bcgo-pale);\n  font-weight: 300;\n}\n\n#layering input[type='number'],\n#layering input[type='number']:focus,\n.layering-input-unfocused {\n  background-color: transparent !important;\n}\n\n#layering input[type='number'] {\n  box-sizing: border-box;\n  height: calc(48.5 * var(--bcgo-u));\n}\n\n#layering input[type='number']:invalid {\n  color: var(--bcgo-danger);\n}\n\n.layering-pair:not(:has(input:disabled)) > .layering-pair-text:hover {\n  color: var(--bcgo-pale);\n}\n\n.layering-button-pink[data-pose] {\n  --light: radial-gradient(closest-side, rgb(244 114 182 / 48%), transparent);\n  --light-at-rest: 1;\n}\n\n.layering-tabs .layering-tab-button.layering-tab-active {\n  --light-at-rest: 0.62;\n  background: none;\n  border: 0;\n  color: var(--bcgo-pale);\n}\n\n/* Making things */\n\n.crafting-panel {\n  background: none;\n}\n\n.crafting-label:not(:has(:disabled)) > span:hover {\n  color: var(--bcgo-pale);\n}\n\n.crafting-label:has(:disabled) {\n  color: var(--bcgo-muted);\n}\n\n.crafting-property-list-item,\n.crafting-property-value input {\n  background-color: transparent;\n}\n\n.crafting-property-button {\n  color: var(--bcgo-ink);\n}\n\n.crafting-property-add {\n  color: var(--bcgo-teal);\n}\n\n.crafting-property-remove {\n  color: var(--bcgo-danger);\n}\n\n.crafting-image-stack > * {\n  background: transparent;\n}\n\n#crafting-slot-screen[data-mode='Reorder'] .crafting-slot-button[aria-checked='true'] {\n  --light: radial-gradient(closest-side, rgb(252 211 77 / 50%), transparent);\n  --light-at-rest: 1;\n}\n\n#crafting-slot-screen[data-mode='Delete'] .crafting-slot-button[aria-checked='true'] {\n  --light: radial-gradient(closest-side, rgb(248 113 113 / 60%), transparent);\n  --light-at-rest: 1;\n}\n\nfieldset[name='import'] > input[type='file']::file-selector-button {\n  background: none;\n  border: 0;\n  color: var(--bcgo-pale);\n}\n\nfieldset[name='import'] > output {\n  border-color: transparent;\n}\n\n.tooltip-container {\n  background: var(--bcgo-hint);\n  border-top-color: transparent;\n}\n\n.label-highlight {\n  background: rgb(252 211 77 / 30%);\n}\n\n/* Saved outfits */\n\n#wardrobe-screen-header {\n  background: none;\n}\n\n.wardrobe-slot-button.wardrobe-slot-preview .button-label {\n  background: linear-gradient(transparent, rgb(9 11 20 / 72%) 34%) !important;\n}\n\n.wardrobe-slot-button.wardrobe-slot-preview:hover {\n  outline-color: var(--bcgo-light);\n}\n\n/* Rooms with a map */\n\n#chat-room-map-view-panel-editor[data-is-admin='true'] {\n  background: rgb(9 11 20 / 72%);\n  box-shadow: 0 0 1.1em 0.7em rgb(9 11 20 / 72%);\n}\n\n#chat-room-map-view-panel-editor-search {\n  background: none;\n  border: 0;\n}\n\n#chat-room-map-view-panel-editor-items-grid,\n#chat-room-map-view-panel-editor-recent-items-grid,\n#chat-room-map-view-panel-editor-recent-items,\n#chat-room-map-view-panel-editor-selection {\n  background: #0c0e19;\n  border: 0;\n  color: var(--bcgo-ink);\n}\n\n.chat-room-map-view-item-button {\n  background: rgb(154 162 184 / 24%);\n  border-color: transparent;\n}\n\n.chat-room-map-view-item-button[aria-checked='true'] {\n  background: rgb(139 92 246 / 50%);\n  border-color: transparent;\n}\n\n.chat-room-map-view-dialog-button {\n  background: none;\n  border: 0;\n  color: var(--bcgo-ink);\n}\n\n.chat-room-map-view-dialog-button:hover {\n  background: var(--bcgo-glow-row);\n}\n\n.chat-room-map-control-btn.active {\n  background: linear-gradient(to right, rgb(139 92 246 / 60%) 50%, transparent 50%);\n}\n\n#chat-room-map-move-progress {\n  background: rgb(9 11 20 / 80%);\n  border: 0;\n}\n\n#chat-room-map-move-progress-fill {\n  background: var(--bcgo-violet);\n}\n\n/* Before the game */\n\n.login-text,\n.creation-field,\n.creation-import-row {\n  color: var(--bcgo-ink);\n}\n\n#relog-subscreen {\n  background: rgb(9 11 20 / 88%);\n}\n\n/* Choosing a title: a small page in the middle of the screen */\n\n#title-subscreen {\n  --gap: calc(12 * var(--bcgo-u));\n  font-size: calc(24 * var(--bcgo-u));\n}\n";
+
+// src/look/css/profile.css
+	var profile_default = "/* Somebody's profile: they stand at the left, and everything about them is written beside them.\n   The line under a word is its bar. One --bcgo-u is one pixel of the game's picture. */\n\n#information-sheet-screen {\n  display: block;\n  font-size: calc(24 * var(--bcgo-u));\n\n  .screen-main-container,\n  .screen-main,\n  .information-sheet {\n    display: contents;\n  }\n\n  .information-sheet-identity-name,\n  .information-sheet-permissions .dropdown-label,\n  .information-sheet-stat-label {\n    color: var(--bcgo-ink);\n  }\n\n  .information-sheet-identity-member-number,\n  .information-sheet-facts,\n  .information-sheet-since,\n  .information-sheet-duration,\n  .information-sheet-note,\n  .information-sheet-empty {\n    color: var(--bcgo-soft);\n  }\n}\n\n/* The room around them fades into the page. */\n#information-sheet-portrait {\n  height: calc(1000 * var(--bcgo-u));\n  left: calc(110 * var(--bcgo-u));\n  mask:\n    linear-gradient(90deg, transparent, #000 24%, #000 76%, transparent),\n    linear-gradient(#000 88%, transparent);\n  margin: 0;\n  mask-composite: intersect;\n  position: absolute;\n  right: auto;\n  top: 0;\n  width: calc(500 * var(--bcgo-u));\n}\n\n/* ------------------------------------------------- where else to go, as words */\n\n#information-sheet-screen .screen-header {\n  min-height: 0;\n  padding: 0;\n\n  [role='menubar'] {\n    direction: ltr;\n    display: flex;\n    gap: calc(44 * var(--bcgo-u));\n    justify-content: flex-end;\n    left: calc(48 * var(--bcgo-u));\n    position: absolute;\n    right: calc(60 * var(--bcgo-u));\n    top: calc(44 * var(--bcgo-u));\n    z-index: 1;\n  }\n\n  [role^='menuitem'] {\n    align-items: center;\n    display: flex;\n    gap: 0.4em;\n    height: calc(46 * var(--bcgo-u));\n    width: auto;\n\n    > .button-image {\n      flex: none;\n      height: calc(32 * var(--bcgo-u));\n      order: 1;\n      position: static;\n      transform: none;\n      width: calc(32 * var(--bcgo-u));\n    }\n\n    > .button-tooltip.button-tooltip {\n      background: none;\n      box-shadow: none;\n      color: inherit;\n      font-size: 1em;\n      padding: 0;\n      position: static;\n      transform: none;\n      visibility: visible;\n      white-space: nowrap;\n    }\n  }\n\n  #information-sheet-exit {\n    --reach-x: 0.4em;\n    margin-right: auto;\n\n    > .button-image {\n      content: var(--bcgo-arrow-left);\n      scale: 1;\n    }\n\n    > .button-tooltip.button-tooltip {\n      display: none;\n    }\n  }\n}\n\n/* ------------------------------------------------- what there is to know */\n\n.information-sheet-body.information-sheet-body {\n  bottom: calc(36 * var(--bcgo-u));\n  column-gap: calc(66 * var(--bcgo-u));\n  font-size: 1em;\n  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.36fr);\n  grid-template-rows: auto minmax(0, max-content) minmax(max-content, 1fr);\n  height: auto;\n  left: calc(760 * var(--bcgo-u));\n  position: absolute;\n  right: calc(60 * var(--bcgo-u));\n  row-gap: calc(34 * var(--bcgo-u));\n  top: calc(112 * var(--bcgo-u));\n\n  &[data-layout='player'] {\n    grid-template-areas:\n      'identity identity identity'\n      'skills reputation relationships'\n      'skills reputation permissions';\n  }\n\n  &[data-layout='online'] {\n    grid-template-areas:\n      'identity identity identity'\n      'reputation relationships relationships'\n      'reputation relationships relationships';\n  }\n\n  &[data-layout='npc'] {\n    grid-template-areas:\n      'identity identity identity'\n      'traits traits relationships'\n      'traits traits relationships';\n  }\n\n  &[data-layout='simple'] {\n    grid-template-areas:\n      'identity identity identity'\n      'relationships relationships relationships'\n      'relationships relationships relationships';\n  }\n}\n\n.information-sheet-identity-slot {\n  font-size: 1em;\n}\n\n.information-sheet-identity {\n  align-items: baseline;\n  column-gap: 1.2em;\n  flex-flow: row wrap;\n  padding: 0;\n  row-gap: 0.2em;\n}\n\n.information-sheet-identity-name {\n  align-items: baseline;\n  column-gap: calc(20 * var(--bcgo-u));\n  flex: 0 0 100%;\n  flex-wrap: wrap;\n  font-size: 0;\n  margin-bottom: calc(6 * var(--bcgo-u));\n}\n\n/* The game writes dots between the names, which have no part of their own. */\n#information-sheet-screen .information-sheet-identity-name {\n  > span {\n    color: var(--bcgo-soft);\n    font-size: calc(26 * var(--bcgo-u));\n  }\n\n  > span:first-child {\n    color: var(--bcgo-ink);\n    font-size: calc(96 * var(--bcgo-u));\n    font-weight: 200;\n    line-height: 1.05;\n    margin-left: calc(-4 * var(--bcgo-u));\n  }\n}\n\n.information-sheet-identity-member-number {\n  font-size: 1em;\n  font-weight: 400;\n  order: 1;\n}\n\n.information-sheet-facts,\n.information-sheet-identity > .information-sheet-since,\n.information-sheet-identity > .information-sheet-duration,\n.information-sheet-identity > .information-sheet-note {\n  font-size: 1em;\n  font-weight: 400;\n  order: 2;\n}\n\n.information-sheet-facts {\n  column-gap: 1.2em;\n  display: flex;\n  flex-wrap: wrap;\n}\n\n.information-sheet-facts .information-sheet-fact-value {\n  color: var(--bcgo-ink);\n  font-weight: 500;\n}\n\n.information-sheet-title-forced.information-sheet-title-forced {\n  color: var(--bcgo-danger);\n}\n\n.information-sheet-title-earned.information-sheet-title-earned {\n  color: var(--bcgo-pale);\n}\n\n.information-sheet-birthday.information-sheet-birthday {\n  color: var(--bcgo-rose);\n}\n\n.information-sheet-copy:active {\n  background: var(--bcgo-glow);\n}\n\n#information-sheet-tooltip {\n  background: rgb(9 11 20 / 93%);\n  border: 0;\n  border-radius: 0.6em;\n  box-shadow: 0 0 0.9em 0.7em rgb(9 11 20 / 93%);\n  color: var(--bcgo-ink);\n  font-size: calc(21 * var(--bcgo-u));\n}\n\n.information-sheet-column {\n  gap: calc(10 * var(--bcgo-u));\n  padding: 0 calc(10 * var(--bcgo-u)) calc(10 * var(--bcgo-u)) 0;\n}\n\n.information-sheet-column h3 {\n  border: 0;\n  font-size: calc(30 * var(--bcgo-u));\n  font-weight: 300;\n  letter-spacing: 0;\n  padding: 0;\n  text-align: left;\n}\n\n/* However long these are, they leave room for what is under the column beside them. */\n.information-sheet-area-skills,\n.information-sheet-area-reputation {\n  contain: size;\n}\n\n.information-sheet-relations-slot {\n  min-height: 0;\n  gap: calc(26 * var(--bcgo-u));\n}\n\n.information-sheet-owner,\n.information-sheet-lover,\n.information-sheet-empty {\n  font-size: 1em;\n  font-weight: 500;\n}\n\n.information-sheet-empty.information-sheet-empty {\n  color: var(--bcgo-muted);\n  font-weight: 400;\n}\n\n.information-sheet-ownership,\n.information-sheet-lovership {\n  align-items: baseline;\n  column-gap: 0.9em;\n  flex-flow: row wrap;\n}\n\n.information-sheet-since,\n.information-sheet-duration,\n.information-sheet-note {\n  font-size: calc(21 * var(--bcgo-u));\n  font-weight: 400;\n}\n\n/* ------------------------------------------------- the lines */\n\n.information-sheet-stat {\n  align-items: baseline;\n  column-gap: 0.6em;\n  row-gap: calc(5 * var(--bcgo-u));\n}\n\n.information-sheet-skill {\n  gap: 0;\n}\n\n.information-sheet-stat-value {\n  color: var(--bcgo-soft);\n  font-variant-numeric: tabular-nums;\n  font-weight: 400;\n}\n\n.information-sheet-bimeter,\n.information-sheet-meter,\n.information-sheet-pips {\n  background: linear-gradient(rgb(238 241 251 / 17%), rgb(238 241 251 / 17%)) 0 50% / 100%\n    calc(2 * var(--bcgo-u)) no-repeat;\n  border: 0;\n  height: calc(9 * var(--bcgo-u));\n  margin-bottom: calc(10 * var(--bcgo-u));\n}\n\n.information-sheet-pips {\n  align-items: center;\n  gap: 0;\n}\n\n.information-sheet-pip {\n  --far: 0%;\n  background: none;\n  border: 0;\n  height: calc(3 * var(--bcgo-u));\n}\n\n/* From one level to the next, the line goes from violet to teal. */\n.information-sheet-pip:nth-child(2) {\n  --far: 11%;\n}\n\n.information-sheet-pip:nth-child(3) {\n  --far: 22%;\n}\n\n.information-sheet-pip:nth-child(4) {\n  --far: 33%;\n}\n\n.information-sheet-pip:nth-child(5) {\n  --far: 44%;\n}\n\n.information-sheet-pip:nth-child(6) {\n  --far: 56%;\n}\n\n.information-sheet-pip:nth-child(7) {\n  --far: 67%;\n}\n\n.information-sheet-pip:nth-child(8) {\n  --far: 78%;\n}\n\n.information-sheet-pip:nth-child(9) {\n  --far: 89%;\n}\n\n.information-sheet-pip:nth-child(10) {\n  --far: 100%;\n}\n\n.information-sheet-pip-fill {\n  background: color-mix(in oklab, var(--bcgo-teal) var(--far), var(--bcgo-violet));\n}\n\n.information-sheet-pip-hatch {\n  background: rgb(238 241 251 / 45%);\n}\n\n/* Two-sided ones begin in the middle. The game gives each of them a colour. */\n.information-sheet-bimeter-fill {\n  background: var(--bcgo-violet) !important;\n  bottom: calc(3 * var(--bcgo-u));\n  top: calc(3 * var(--bcgo-u));\n\n  &[data-sign='positive'] {\n    background: linear-gradient(90deg, var(--bcgo-violet), var(--bcgo-light)) !important;\n  }\n\n  &[data-sign='negative'] {\n    background: linear-gradient(90deg, var(--bcgo-rose), var(--bcgo-violet)) !important;\n  }\n}\n\n.information-sheet-bimeter-axis {\n  background: var(--bcgo-soft);\n  bottom: 0;\n  top: 0;\n  width: max(1px, calc(2 * var(--bcgo-u)));\n}\n\n.information-sheet-meter {\n  align-items: center;\n  display: flex;\n}\n\n.information-sheet-meter-fill {\n  background: linear-gradient(90deg, var(--bcgo-violet), var(--bcgo-teal)) !important;\n  height: calc(3 * var(--bcgo-u));\n}\n\n.information-sheet-positive {\n  color: var(--bcgo-teal);\n}\n\n.information-sheet-negative {\n  color: var(--bcgo-danger);\n}\n\n#information-sheet-screen .information-sheet-permissions {\n  align-self: start;\n  font-size: 1em;\n  gap: calc(10 * var(--bcgo-u));\n  grid-template-columns: minmax(0, 1fr);\n  justify-items: start;\n  padding: 0;\n\n  .dropdown-label {\n    font-size: calc(30 * var(--bcgo-u));\n    font-weight: 300;\n  }\n\n  .custom-select {\n    font-size: calc(24 * var(--bcgo-u));\n    max-width: 100%;\n    padding: 0.2em 0;\n  }\n}\n";
+
+// src/look/css/room-settings.css
+	var room_settings_default = "/* Changing a room: small pages in the middle of the screen. One --bcgo-u is as large as one\n   pixel of the game's picture, which is 2000 wide. */\n\n#chat-admin-screen,\n#chatroom-admin-subscreen,\n#chat-block-item-screen {\n  --gap: calc(10 * var(--bcgo-u));\n  font-size: calc(22 * var(--bcgo-u));\n\n  &,\n  .screen-header,\n  .screen-hgroup {\n    --menu-button-size: calc(54 * var(--bcgo-u));\n  }\n}\n\n:is(#chat-admin-screen, #chatroom-admin-subscreen, #chat-block-item-screen) .screen-hgroup {\n  font-size: calc(28 * var(--bcgo-u));\n  min-height: var(--menu-button-size);\n}\n\n:is(#chat-admin-screen, #chatroom-admin-subscreen, #chat-block-item-screen)\n  :is(.screen-main, .screen-aside-r) {\n  box-sizing: border-box;\n}\n\n/* Name, language and size, then what it is about, then who may do what */\n\n#chat-admin-screen .screen-main-container {\n  gap: calc(26 * var(--bcgo-u));\n  grid-template-columns: 0 minmax(0, 2.1fr) minmax(0, 1fr);\n  padding-top: calc(14 * var(--bcgo-u));\n}\n\n#chat-admin-screen-main {\n  gap: calc(6 * var(--bcgo-u));\n}\n\n.chat-admin-identity {\n  column-gap: calc(12 * var(--bcgo-u));\n  row-gap: calc(8 * var(--bcgo-u));\n}\n\n#chat-admin-screen :is(input, select, textarea) {\n  padding-inline: calc(4 * var(--bcgo-u));\n}\n\n#chat-admin-screen .element-settings-label {\n  color: var(--bcgo-muted);\n  font-size: calc(19 * var(--bcgo-u));\n}\n\n.chat-admin-description-label,\n.chat-admin-list .element-settings-label {\n  text-align: left;\n}\n\n.chat-admin-description-label {\n  margin-top: calc(6 * var(--bcgo-u));\n}\n\n.chat-admin-lists {\n  gap: calc(16 * var(--bcgo-u));\n}\n\n#chat-admin-screen .chat-admin-list textarea {\n  font-size: calc(18 * var(--bcgo-u));\n}\n\n.chat-admin-text-button .button-label {\n  line-height: calc(35 * var(--bcgo-u));\n  max-height: none;\n}\n\n#chat-block-item-list .checkbox {\n  height: calc(34 * var(--bcgo-u));\n  width: calc(34 * var(--bcgo-u));\n}\n\n.chat-admin-quickadd {\n  gap: calc(6 * var(--bcgo-u));\n}\n\n.chat-admin-quickadd .chat-admin-text-button {\n  height: calc(34 * var(--bcgo-u));\n}\n\n.chat-admin-quickadd .button-label {\n  font-size: calc(17 * var(--bcgo-u));\n  line-height: calc(30 * var(--bcgo-u));\n}\n\n.chat-admin-note {\n  color: var(--bcgo-muted);\n  font-size: calc(17 * var(--bcgo-u));\n}\n\n#chat-admin-screen-aside-r {\n  gap: calc(12 * var(--bcgo-u));\n}\n\n/* The picture of the room fades out at its edges. */\n.chat-admin-background-preview-open img {\n  border: 0;\n  mask:\n    linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent),\n    linear-gradient(transparent, #000 10%, #000 90%, transparent);\n  mask-composite: intersect;\n}\n\n#chatroom-admin-subscreen-grid {\n  border: 0;\n}\n\n.room-custom-section h2 {\n  border-bottom-color: rgb(238 241 251 / 14%);\n}\n\n.room-custom-empty {\n  color: var(--bcgo-muted);\n}\n\n.room-custom-frame {\n  background: none;\n  border: 0;\n}\n\n.room-custom-music-play[aria-pressed='true'],\n.room-custom-track-select[aria-pressed='true'],\n#chat-admin-customization.chat-admin-has-custom {\n  color: var(--bcgo-teal);\n}\n";
+
+// src/look/css/search.css
+	var search_default = "/* Looking for a room: one line to search with at the top, the categories at the left, and the\n   rooms at the right, one in each line.\n   One --bcgo-u is as large as one pixel of the game's picture, which is 2000 wide. */\n\n#chat-search-room-header,\n#chat-search-search-menu,\n#chat-search-room-grid,\n#bcgo-picker {\n  background: none;\n  border: 0;\n  box-shadow: none;\n  box-sizing: border-box;\n  color: var(--bcgo-ink);\n  font-size: calc(24 * var(--bcgo-u));\n}\n\n/* ------------------------------------------------- the line at the top. It has no part of\n   its own: these lie over each other, and only what can be pressed is there for the mouse. */\n\n#chat-search-room-header,\n#chat-search-search-menu,\n#bcgo-picker {\n  pointer-events: none;\n}\n\n#chat-search-room-header {\n  display: block;\n}\n\n.chat-search-room-header-section:not([hidden]) {\n  display: contents;\n}\n\n#chat-search-input-search,\n#chat-search-room-header .chat-search-room-button {\n  aspect-ratio: auto;\n  height: calc(46 * var(--bcgo-u));\n  pointer-events: auto;\n  position: absolute;\n  top: calc(8 * var(--bcgo-u));\n}\n\n#chat-search-input-search {\n  border: 0;\n  box-sizing: border-box;\n  left: calc(460 * var(--bcgo-u));\n  width: calc(400 * var(--bcgo-u));\n}\n\n#chat-search-input-search input {\n  box-sizing: border-box;\n  font-size: calc(24 * var(--bcgo-u));\n  padding-inline: calc(4 * var(--bcgo-u));\n  width: 100%;\n}\n\n#chat-search-room-header .chat-search-room-button {\n  width: calc(46 * var(--bcgo-u));\n\n  > .button-image {\n    height: calc(38 * var(--bcgo-u));\n    left: 50%;\n    top: 50%;\n    transform: translate(-50%, -50%);\n    width: calc(38 * var(--bcgo-u));\n  }\n}\n\n#chat-search-room-header #chat-search-clear-input-search {\n  filter: none;\n  height: 100%;\n  right: 0;\n  top: 0;\n  width: calc(40 * var(--bcgo-u));\n\n  > .button-image {\n    filter: none !important;\n    width: calc(30 * var(--bcgo-u));\n  }\n}\n\n#chat-search-room-header #chat-search-room-search-button {\n  left: calc(872 * var(--bcgo-u));\n}\n\n/* What was changed counts from the next search on. */\n#chat-search-room-header[data-bcgo-wait] #chat-search-room-search-button:not(:disabled) {\n  --light-at-rest: 1;\n\n  > .button-tooltip {\n    visibility: visible;\n  }\n}\n\n#chat-search-room-prev-page,\n#chat-search-page-count,\n#chat-search-room-next-page {\n  display: none; /* all rooms are in one list */\n}\n\n#chat-search-room-header #chat-search-room-open-search-menu {\n  right: calc(420 * var(--bcgo-u));\n\n  > .button-image {\n    content: var(--bcgo-adjustments);\n    height: calc(28 * var(--bcgo-u));\n    width: calc(28 * var(--bcgo-u));\n  }\n}\n\n#chat-search-room-open-search-menu[aria-expanded='true'] > .button-tooltip {\n  display: none; /* it would lie over what has opened */\n}\n\n#chat-search-room-header #chat-search-hide-rooms {\n  right: calc(114 * var(--bcgo-u));\n}\n\n#chat-search-room-header #chat-search-room-friend-list-button {\n  right: calc(56 * var(--bcgo-u));\n}\n\n#chat-search-room-header:has(#chat-search-hide-rooms[data-mode='FilterMode'])\n  #chat-search-room-open-search-menu {\n  display: none;\n}\n\n/* The way back, before the name of the club */\n#chat-search-room-header #chat-search-room-exit-button,\n#chat-search-room-header #chat-search-hide-rooms[data-mode='FilterMode'] {\n  left: calc(48 * var(--bcgo-u));\n  right: auto;\n\n  > .button-image {\n    content: var(--bcgo-arrow-left);\n    height: calc(32 * var(--bcgo-u));\n    width: calc(32 * var(--bcgo-u));\n  }\n\n  > .button-tooltip {\n    left: 0;\n    right: auto;\n    transform: none;\n  }\n}\n\n#chat-search-room-header\n  :is(#chat-search-hide-rooms, #chat-search-room-friend-list-button)\n  > .button-tooltip {\n  left: auto;\n  right: 0;\n  transform: none;\n}\n\n/* These say what they do. The game keeps the words for it in their hints. */\n#chat-search-room-header\n  :is(#chat-search-room-create-room-button, #chat-search-room-filter-section > *) {\n  align-items: center;\n  display: flex;\n  gap: calc(8 * var(--bcgo-u));\n  width: auto;\n\n  > .button-image {\n    flex: none;\n    height: calc(30 * var(--bcgo-u));\n    order: 1;\n    position: static;\n    transform: none;\n    width: calc(30 * var(--bcgo-u));\n  }\n\n  > .button-tooltip.button-tooltip {\n    background: none;\n    box-shadow: none;\n    color: inherit;\n    font-size: inherit;\n    padding: 0.2em 0;\n    position: static;\n    transform: none;\n    visibility: visible;\n    white-space: nowrap;\n  }\n}\n\n#chat-search-room-header #chat-search-room-create-room-button {\n  max-width: calc(236 * var(--bcgo-u));\n  right: calc(170 * var(--bcgo-u));\n\n  > .button-tooltip {\n    overflow: hidden;\n    text-overflow: ellipsis;\n  }\n}\n\n/* While hiding rooms, the choices for that are in a line of their own. */\n#chat-search-room-filter-section:not([hidden]) {\n  display: flex;\n  font-size: calc(22 * var(--bcgo-u));\n  gap: calc(40 * var(--bcgo-u));\n  left: calc(460 * var(--bcgo-u));\n  position: absolute;\n  top: calc(66 * var(--bcgo-u));\n\n  > .chat-search-room-button.chat-search-room-button {\n    position: relative;\n    top: 0;\n  }\n}\n\n/* ------------------------------------------------- what to search for */\n\n/* It has two lines: the first is always there, the second only while it is open. */\n#chat-search-search-menu {\n  align-content: start;\n  align-items: center;\n  column-gap: calc(28 * var(--bcgo-u));\n  display: flex !important;\n  flex-flow: row wrap;\n  padding-top: calc(8 * var(--bcgo-u));\n  row-gap: calc(12 * var(--bcgo-u));\n\n  &::before {\n    content: '';\n    flex: 0 0 calc(446 * var(--bcgo-u)); /* here is the field to search in */\n    order: -2;\n  }\n\n  &::after {\n    content: '';\n    flex: 0 0 100%;\n    order: 1;\n  }\n\n  > * {\n    pointer-events: auto;\n  }\n}\n\n#chat-search-room-header:has(#chat-search-room-filter-section:not([hidden]))\n  ~ #chat-search-search-menu {\n  display: none !important;\n}\n\n.chat-search-search-menu-grid-item.chat-search-search-menu-grid-item {\n  align-items: center;\n  display: flex;\n  gap: calc(10 * var(--bcgo-u));\n  height: calc(46 * var(--bcgo-u));\n  justify-content: flex-start;\n  margin: 0;\n  min-width: 0;\n  order: 2;\n  width: auto;\n}\n\n#chat-search-search-menu[hidden]\n  > :not(\n    #chat-search-search-menu-room-language,\n    #chat-search-search-menu-full-rooms,\n    #chat-search-search-menu-locked-rooms\n  ) {\n  display: none;\n}\n\n#chat-search-search-menu\n  > :is(\n    #chat-search-search-menu-room-language,\n    #chat-search-search-menu-full-rooms,\n    #chat-search-search-menu-locked-rooms\n  ) {\n  order: 0;\n}\n\n#chat-search-search-menu > #chat-search-search-menu-room-language {\n  order: -1;\n}\n\n#chat-search-search-menu-room-language > .element-settings-label {\n  display: none; /* the list itself says it */\n}\n\n#chat-search-search-menu .element-settings-label {\n  color: var(--bcgo-muted);\n  font-size: calc(21 * var(--bcgo-u));\n  margin: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n/* A switch is a word with a tick after it. */\n#chat-search-search-menu > [data-checkbox] {\n  max-width: calc(280 * var(--bcgo-u));\n  position: relative;\n\n  .element-settings-label {\n    color: var(--bcgo-soft);\n    cursor: pointer;\n    font-size: calc(24 * var(--bcgo-u));\n  }\n\n  /* The game's own words, in other languages, can be long. */\n  .element-settings-label:not([data-bcgo-word]) {\n    font-size: calc(21 * var(--bcgo-u));\n    max-width: calc(140 * var(--bcgo-u));\n    overflow: hidden;\n    text-overflow: ellipsis;\n    white-space: nowrap;\n  }\n\n  .element-settings-label[data-bcgo-word] {\n    font-size: 0;\n\n    &::after {\n      content: attr(data-bcgo-word);\n      font-size: calc(24 * var(--bcgo-u));\n    }\n  }\n\n  &:has(:checked) .element-settings-label {\n    color: var(--bcgo-ink);\n  }\n\n  &:hover .element-settings-label {\n    color: var(--bcgo-pale);\n  }\n}\n\n#chat-search-search-menu .checkbox {\n  flex: none;\n  height: calc(30 * var(--bcgo-u));\n  width: calc(30 * var(--bcgo-u));\n}\n\n#chat-search-search-menu .element-button-group {\n  background: none;\n  border: 0;\n  display: flex;\n  gap: calc(4 * var(--bcgo-u));\n  overflow: visible;\n}\n\n#chat-search-search-menu .element-button-group-button {\n  height: calc(42 * var(--bcgo-u));\n  width: calc(42 * var(--bcgo-u));\n}\n\n#chat-search-search-menu .element-button-group-button .button-image {\n  height: calc(34 * var(--bcgo-u));\n  left: 50%;\n  top: 50%;\n  transform: translate(-50%, -50%);\n  width: calc(34 * var(--bcgo-u));\n}\n\n#chat-search-search-menu .custom-select {\n  background: none;\n  box-sizing: border-box;\n  cursor: pointer;\n  font-size: calc(24 * var(--bcgo-u));\n  height: calc(42 * var(--bcgo-u));\n  max-width: calc(190 * var(--bcgo-u));\n  padding: 0;\n}\n\n#chat-search-search-menu-room-size-grid {\n  align-items: center;\n  column-gap: calc(8 * var(--bcgo-u));\n  display: flex;\n}\n\n#chat-search-search-menu .chat-search-room-size-input {\n  box-sizing: border-box;\n  font-size: calc(22 * var(--bcgo-u));\n  height: calc(38 * var(--bcgo-u));\n  text-align: center;\n  width: calc(56 * var(--bcgo-u));\n}\n\n.chat-search-search-menu-room-size-label,\n#chat-search-search-menu-search-button {\n  display: none; /* first the smallest, then the largest; and the glass at the top searches */\n}\n\n/* ------------------------------------------------- the categories */\n\n#bcgo-picker {\n  h2 {\n    font-size: calc(34 * var(--bcgo-u));\n    font-weight: 300;\n    left: calc(112 * var(--bcgo-u));\n    line-height: calc(46 * var(--bcgo-u));\n    margin: 0;\n    max-width: calc(320 * var(--bcgo-u));\n    overflow: hidden;\n    position: absolute;\n    text-overflow: ellipsis;\n    top: calc(44 * var(--bcgo-u));\n    white-space: nowrap;\n  }\n\n  nav {\n    align-items: flex-start;\n    bottom: calc(28 * var(--bcgo-u));\n    box-sizing: border-box;\n    display: flex;\n    flex-direction: column;\n    font-size: calc(26 * var(--bcgo-u));\n    left: 0;\n    overflow: hidden auto;\n    padding-left: calc(60 * var(--bcgo-u));\n    pointer-events: auto;\n    position: absolute;\n    scrollbar-color: rgb(167 139 250 / 40%) transparent;\n    scrollbar-width: thin;\n    top: calc(146 * var(--bcgo-u));\n    width: calc(412 * var(--bcgo-u));\n  }\n\n  .bcgo-line {\n    align-items: center;\n    display: flex;\n    flex: none;\n    gap: calc(14 * var(--bcgo-u));\n    height: calc(46 * var(--bcgo-u));\n    max-width: 100%;\n  }\n\n  .bcgo-line > .bcgo-word:first-child {\n    display: block;\n    line-height: 1.4;\n    max-width: calc(250 * var(--bcgo-u));\n  }\n\n  form {\n    align-items: baseline;\n    display: flex;\n    gap: calc(28 * var(--bcgo-u));\n    left: calc(460 * var(--bcgo-u));\n    pointer-events: auto;\n    position: absolute;\n    right: calc(60 * var(--bcgo-u));\n    top: calc(108 * var(--bcgo-u));\n  }\n\n  form[hidden] {\n    display: none;\n  }\n\n  label {\n    align-items: baseline;\n    color: var(--bcgo-soft);\n    display: flex;\n    gap: calc(12 * var(--bcgo-u));\n  }\n\n  input {\n    font: inherit;\n    padding: calc(4 * var(--bcgo-u)) 0;\n    width: calc(230 * var(--bcgo-u));\n  }\n\n  .bcgo-words,\n  .bcgo-words input {\n    flex: 1;\n    min-width: 0;\n  }\n\n  output {\n    color: var(--bcgo-teal);\n    white-space: nowrap;\n  }\n}\n\n.bcgo-number {\n  color: var(--bcgo-soft);\n  font-size: calc(22 * var(--bcgo-u));\n  font-variant-numeric: tabular-nums;\n  font-weight: 400;\n}\n\n#bcgo-picker .bcgo-new,\n#bcgo-picker .bcgo-usual {\n  color: var(--bcgo-soft);\n  flex: none;\n  height: calc(46 * var(--bcgo-u));\n}\n\n#bcgo-picker .bcgo-new {\n  margin-top: calc(12 * var(--bcgo-u));\n}\n\n#bcgo-picker .bcgo-usual {\n  color: var(--bcgo-muted);\n  font-size: calc(22 * var(--bcgo-u));\n}\n\n.bcgo-new::after,\n.bcgo-pencil::after,\n.bcgo-close::after {\n  background: var(--bcgo-plus) center / contain no-repeat;\n  content: '';\n  flex: none;\n  height: 0.85em;\n  width: 0.85em;\n}\n\n.bcgo-pencil::after {\n  background-image: var(--bcgo-pencil);\n}\n\n.bcgo-close::after {\n  background-image: var(--bcgo-x);\n  height: 1em;\n  width: 1em;\n}\n\n@media (hover: hover) {\n  .bcgo-line:not(:hover) > .bcgo-pencil:not(:focus-visible) {\n    opacity: 0;\n  }\n}\n\n/* ------------------------------------------------- the rooms */\n\n#chat-search-room-grid {\n  border-top: 0 solid transparent;\n  display: block;\n  mask: linear-gradient(#000 calc(100% - 50 * var(--bcgo-u)), transparent);\n  overflow: hidden auto;\n  padding: 0 calc(16 * var(--bcgo-u)) calc(50 * var(--bcgo-u));\n  scrollbar-color: rgb(167 139 250 / 50%) transparent;\n  scrollbar-width: thin;\n}\n\n/* A second line above them moves the rooms down. */\n#chat-search-search-menu:not([hidden]) ~ #chat-search-room-grid,\n#chat-search-room-header:has(#chat-search-room-filter-section:not([hidden]))\n  ~ #chat-search-room-grid,\n#bcgo-picker.bcgo-editing ~ #chat-search-room-grid {\n  border-top-width: calc(26 * var(--bcgo-u));\n}\n\n.bcgo-rooms h3 {\n  align-items: center;\n  background: linear-gradient(90deg, rgb(201 187 255 / 40%), transparent 60%) 0 100% / 100% 1px\n    no-repeat;\n  display: flex;\n  font-size: calc(26 * var(--bcgo-u));\n  font-weight: 600;\n  gap: calc(14 * var(--bcgo-u));\n  height: calc(46 * var(--bcgo-u));\n  margin: calc(18 * var(--bcgo-u)) calc(24 * var(--bcgo-u)) calc(6 * var(--bcgo-u));\n}\n\n.bcgo-rooms:first-child h3 {\n  margin-top: 0;\n}\n\n.bcgo-fold.bcgo-fold {\n  color: var(--bcgo-pale);\n\n  &::after {\n    background: var(--bcgo-chevron-down) center / contain no-repeat;\n    content: '';\n    height: 0.8em;\n    transition: rotate 0.15s;\n    width: 0.8em;\n  }\n\n  &[aria-expanded='false']::after {\n    rotate: -90deg;\n  }\n\n  &:disabled::after {\n    content: none;\n  }\n}\n\n.bcgo-none {\n  color: var(--bcgo-soft);\n  margin: calc(20 * var(--bcgo-u)) calc(24 * var(--bcgo-u));\n}\n\n.chat-search-room {\n  align-items: center;\n  column-gap: calc(18 * var(--bcgo-u));\n  contain-intrinsic-height: auto calc(42 * var(--bcgo-u));\n  content-visibility: auto;\n  grid-template-columns:\n    calc(24 * var(--bcgo-u)) minmax(0, calc(400 * var(--bcgo-u))) calc(84 * var(--bcgo-u))\n    minmax(0, 1fr) calc(170 * var(--bcgo-u)) calc(84 * var(--bcgo-u)) calc(40 * var(--bcgo-u));\n  grid-template-rows: calc(42 * var(--bcgo-u));\n  grid-auto-rows: 0;\n  overflow: hidden;\n}\n\n/* The whole line can be pressed. */\n.chat-search-room-join-button {\n  --light: var(--bcgo-glow-row);\n  --reach-x: 0px;\n  --reach-y: 0px;\n  align-self: stretch;\n  grid-area: 1 / 1 / 2 / -1;\n}\n\n/* The game writes a dash between the name and the host, which has no part of its own. */\n.chat-search-room-title.chat-search-room-title {\n  display: contents;\n  font-size: 0 !important;\n\n  > span {\n    grid-row: 1;\n    overflow: hidden;\n    pointer-events: none;\n    text-align: left;\n    text-overflow: ellipsis;\n    white-space: nowrap;\n  }\n\n  > .chat-search-room-members {\n    text-align: right;\n  }\n}\n\n.chat-search-room-name {\n  font-size: calc(24 * var(--bcgo-u));\n  font-weight: 500;\n  grid-column: 2;\n}\n\n.chat-search-room-creator {\n  color: var(--bcgo-soft);\n  font-size: calc(22 * var(--bcgo-u));\n  grid-column: 5;\n}\n\n.chat-search-room-members {\n  color: var(--bcgo-soft);\n  font-size: calc(22 * var(--bcgo-u));\n  font-variant-numeric: tabular-nums;\n  grid-column: 6;\n}\n\n.chat-search-room-description.chat-search-room-description {\n  color: var(--bcgo-soft);\n  font-size: calc(22 * var(--bcgo-u));\n  grid-area: 1 / 4;\n  height: auto;\n  line-height: 1.4;\n  margin: 0;\n  text-align: left;\n  transform: none;\n  width: auto;\n}\n\n.chat-search-room-icons.chat-search-room-icons {\n  flex-direction: row;\n  gap: calc(4 * var(--bcgo-u));\n  grid-area: 1 / 3;\n  margin: 0;\n  width: auto;\n}\n\n.chat-search-room-icon {\n  flex: none;\n  height: calc(32 * var(--bcgo-u));\n  margin: 0;\n  opacity: 0.7;\n  width: calc(24 * var(--bcgo-u));\n}\n\n.chat-search-room-page-button.chat-search-room-page-button {\n  aspect-ratio: 1;\n  background: none;\n  grid-area: 1 / 7;\n  height: calc(38 * var(--bcgo-u));\n  margin: 0;\n  width: auto;\n\n  > .button-image {\n    height: calc(32 * var(--bcgo-u));\n    left: 50%;\n    top: 50%;\n    transform: translate(-50%, -50%);\n    width: calc(32 * var(--bcgo-u));\n  }\n\n  > .button-tooltip.button-tooltip {\n    bottom: auto;\n    left: auto;\n    right: 120%;\n    top: 50%;\n    transform: translateY(-50%);\n  }\n}\n\n@media (hover: hover) {\n  .chat-search-room:not(:hover, :focus-within) > .chat-search-room-page-button {\n    opacity: 0;\n  }\n\n  .chat-search-room:hover > .chat-search-room-title > .chat-search-room-name {\n    color: var(--bcgo-pale);\n  }\n}\n\n/* Friends, games and what is not allowed there: at the end of the description. It is always\n   there for friends, and for the others while the mouse is on the line. */\n.chat-search-room-join-button > .button-tooltip.button-tooltip {\n  background: linear-gradient(90deg, transparent, rgb(13 14 27 / 94%) 3em);\n  box-shadow: none;\n  box-sizing: border-box;\n  font-size: calc(21 * var(--bcgo-u));\n  inset: 0 calc(354 * var(--bcgo-u)) 0 auto;\n  max-width: calc(560 * var(--bcgo-u));\n  min-width: 0;\n  padding-left: 4em;\n  transform: none;\n}\n\n.chat-search-room-join-button:is([data-with-friends='true'], [data-temporary-hidden='true'])\n  > .button-tooltip {\n  visibility: visible;\n}\n\n.chat-search-room-tooltip {\n  align-items: center;\n  flex-direction: row;\n  gap: 1em;\n  height: 100%;\n  justify-content: flex-end;\n}\n\n.chat-search-room-tooltip-entry {\n  background: none;\n  border: 0;\n  box-shadow: none;\n  color: var(--bcgo-pale);\n  font-size: 1em;\n  height: auto;\n  line-height: 1.4;\n  overflow: hidden;\n  padding: 0;\n  text-overflow: ellipsis;\n  text-wrap: nowrap;\n  width: auto;\n}\n\n.chat-search-room-tooltip-friends {\n  color: var(--bcgo-teal);\n}\n\n.chat-search-room-tooltip-blocked {\n  color: var(--bcgo-danger);\n}\n\n.chat-search-room-join-button[data-with-friends='true']\n  ~ .chat-search-room-title\n  > .chat-search-room-name {\n  color: var(--bcgo-teal);\n}\n\n.chat-search-room-join-button[data-blocked='true']\n  ~ .chat-search-room-title\n  > .chat-search-room-name {\n  color: var(--bcgo-danger);\n}\n\n.chat-search-room-join-button[data-full='true']\n  ~ :is(.chat-search-room-title > span, .chat-search-room-icons, .chat-search-room-description) {\n  opacity: 0.62;\n}\n\n/* While hiding rooms, those that are hidden are crossed out. */\n.chat-search-filter-search .chat-search-room .chat-search-room-join-button {\n  background: none;\n}\n\n.chat-search-room-join-button[data-temporary-hidden='true']\n  ~ .chat-search-room-title\n  > .chat-search-room-name {\n  color: var(--bcgo-danger);\n  text-decoration: line-through;\n}\n\n/* ------------------------------------------------- more about one room, and questions */\n\n#chat-search-room-page-exit {\n  height: calc(56 * var(--bcgo-u));\n  width: calc(56 * var(--bcgo-u));\n\n  > .button-image {\n    height: calc(36 * var(--bcgo-u));\n    width: calc(36 * var(--bcgo-u));\n  }\n}\n\n#chat-search-room-page-dialog::backdrop,\n#chat-search-filter-help-screen::backdrop {\n  background: rgb(9 11 20 / 84%);\n}\n\n#chat-search-room-page,\n#chat-search-filter-unhide-confirm,\n#chat-search-filter-help-screen {\n  background: rgb(9 11 20 / 96%) !important;\n  border: 0;\n  border-radius: 0;\n  box-shadow: 0 0 calc(120 * var(--bcgo-u)) calc(110 * var(--bcgo-u)) rgb(9 11 20 / 96%);\n  box-sizing: border-box;\n  color: var(--bcgo-ink);\n  font-size: calc(24 * var(--bcgo-u));\n  padding: calc(24 * var(--bcgo-u));\n}\n\n.chat-search-room-page-title {\n  font-size: calc(44 * var(--bcgo-u));\n  font-weight: 300;\n  padding-right: 2em;\n}\n\n.chat-search-room-page-creator {\n  color: var(--bcgo-soft);\n  font-size: 1em;\n}\n\n.chat-search-room-page-description {\n  background: none;\n  font-size: 1em;\n  line-height: 1.45;\n  padding-inline: 0;\n}\n\n.chat-search-room-page-member-count {\n  background: none;\n  border: 0;\n  color: var(--bcgo-soft);\n}\n\n.chat-search-room-page-footer {\n  gap: 1.6em;\n  padding: calc(24 * var(--bcgo-u));\n}\n\n.chat-search-room-page-tags {\n  gap: 1em;\n}\n\n.chat-search-room-page-tag.chat-search-room-page-tag:disabled {\n  color: var(--bcgo-soft);\n  padding-inline: 0;\n}\n\n.chat-search-room-page-tag-block.chat-search-room-page-tag-block:disabled,\n.chat-search-room-page-tag-block .button-tooltip {\n  color: var(--bcgo-danger);\n}\n\n.chat-search-room-page-tag-game.chat-search-room-page-tag-game:disabled,\n.chat-search-room-page-tag-game .button-tooltip {\n  color: var(--bcgo-pale);\n}\n\n.chat-search-room-page-tag-friends.chat-search-room-page-tag-friends:disabled,\n.chat-search-room-page-tag-friends .button-tooltip {\n  color: var(--bcgo-teal);\n}\n\n.chat-search-room-page-tag .button-tooltip {\n  background: rgb(9 11 20 / 93%);\n}\n\n#chat-search-filter-unhide-confirm button {\n  background: none;\n  border: 0;\n  color: var(--bcgo-ink);\n  font-size: 1em;\n  font-weight: 400;\n\n  &:hover {\n    background: var(--bcgo-glow);\n    color: var(--bcgo-pale);\n  }\n}\n\n#chat-search-filter-unhide-confirm #chat-search-filter-unhide-confirm-confirm {\n  color: var(--bcgo-danger);\n}\n";
+
+// src/look/page.js
+	const sheets = [
+		controls_default,
+		chat_default,
+		dialogs_default,
+		pages_default,
+		profile_default,
+		search_default,
+		room_settings_default
+	];
+	const CLASS = "bcgo-look";
+	const ID$1 = "bcgo-look-sheet";
+	const colours = {
+		ink: INK,
+		muted: MUTED,
+		violet: VIOLET,
+		light: LIGHT_VIOLET,
+		pale: PALE_VIOLET,
+		teal: TEAL,
+		line: LINE,
+		soft: SOFT,
+		seat: SEAT,
+		hint: HINT,
+		...SIGNALS
+	};
+	/** Icons that the stylesheet itself needs. */
+	const ICONS = {
+		"arrow-back-up": PALE_VIOLET,
+		adjustments: SOFT,
+		"arrow-left": SOFT,
+		"chevron-down": MUTED,
+		"chevron-left": MUTED,
+		"chevron-right": MUTED,
+		ear: PALE_VIOLET,
+		pencil: MUTED,
+		plus: SOFT,
+		send: PALE_VIOLET,
+		user: TEAL,
+		x: PALE_VIOLET
+	};
+	/** The game's pictures by address, each replaced by ours or turned from black to light. */
+	function iconRules() {
+		const rules = [...ICON_OF].map(([address, name]) => {
+			return `img[src$="${address}"] { content: ${iconAddress(name, SIGNALS[tintOf(name)] ?? "#EEF1FB", 6)}; filter: none !important; }`;
+		});
+		const own = OWN_LINES.map((name) => `img[src$="Icons/${name}.png"]`).join(", ");
+		return `${rules.join("\n")}\n:is(${own}) { filter: invert(1) hue-rotate(180deg); }`;
+	}
+	let style = null;
+	function makeSheet() {
+		const names = [
+			"--bcgo-u: min(0.1dvh, 0.05dvw);",
+			...Object.entries(colours).map(([name, color]) => `--bcgo-${name}: ${color};`),
+			`--bcgo-tick: ${iconAddress("check", TEAL)};`,
+			...Object.entries(ICONS).map(([name, color]) => `--bcgo-${name}: ${iconAddress(name, color)};`)
+		];
+		style = document.createElement("style");
+		style.id = ID$1;
+		style.textContent = `:root.${CLASS} {\n${names.join("\n")}\n${iconRules()}\n${sheets.join("\n")}\n}`;
+	}
+	/** What the stylesheet cannot know: letters, who is here, and what the input box is for. */
+	function tellPage({ letters, people, isWhispering }) {
+		const { classList, dataset, style: ownStyle } = document.documentElement;
+		if (!classList.contains(CLASS)) return;
+		for (const [name, value] of [["--bcgo-letters", letters], ["--bcgo-people", `"${people}"`]]) if (ownStyle.getPropertyValue(name) !== value) ownStyle.setProperty(name, value);
+		if (isWhispering !== "bcgoWhisper" in dataset) {
+			if (isWhispering) dataset.bcgoWhisper = "";
+			else delete dataset.bcgoWhisper;
+		}
+	}
+	function dressPage(on) {
+		if (on && !style) makeSheet();
+		if (on) document.head.append(style);
+		else style?.remove();
+		const root = document.documentElement;
+		root.classList.toggle(CLASS, on);
+		if (on) return;
+		for (const name of ["--bcgo-letters", "--bcgo-people"]) root.style.removeProperty(name);
+		delete root.dataset.bcgoWhisper;
+	}
+
+// src/look/soft.js
+	const lights = /* @__PURE__ */ new Map();
+	/** Light that is strongest in the middle, drawn once for each colour. */
+	function lightOf(color) {
+		let light = lights.get(color);
+		if (light) return light;
+		const { r, g, b, a } = rgba(color);
+		const at = (part) => `rgba(${r},${g},${b},${a * part})`;
+		light = Object.assign(document.createElement("canvas"), {
+			width: 128,
+			height: 128
+		});
+		const ctx = light.getContext("2d");
+		const shine = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+		shine.addColorStop(0, at(1));
+		shine.addColorStop(.55, at(.45));
+		shine.addColorStop(.8, at(.12));
+		shine.addColorStop(1, at(0));
+		ctx.fillStyle = shine;
+		ctx.fillRect(0, 0, 128, 128);
+		if (lights.size > 200) lights.clear();
+		lights.set(color, light);
+		return light;
+	}
+	/** Soft light behind something. It reaches as far as the box, and is nothing at its edge. */
+	function drawLight(ctx, x, y, w, h, color = GLOW, strength = 1) {
+		if (strength <= 0) return;
+		const before = ctx.globalAlpha;
+		ctx.globalAlpha = before * strength;
+		ctx.drawImage(lightOf(color), x, y, w, h);
+		ctx.globalAlpha = before;
+	}
+	const SMALLER = 4;
+	const shades = /* @__PURE__ */ new Map();
+	/**
+	* A patch of one colour that fades out towards all its edges.
+	* @param {number} reach how far the fading goes
+	*/
+	function shadeOf(w, h, color, reach) {
+		const key = `${w}|${h}|${reach}|${color}`;
+		let shade = shades.get(key);
+		if (shade) return shade;
+		const [wide, high] = [Math.max(2, Math.ceil(w / SMALLER)), Math.max(2, Math.ceil(h / SMALLER))];
+		shade = Object.assign(document.createElement("canvas"), {
+			width: wide,
+			height: high
+		});
+		const ctx = shade.getContext("2d");
+		const image = ctx.createImageData(wide, high);
+		const { r, g, b, a } = rgba(color);
+		const inside = Math.min(reach, w / 2, h / 2);
+		for (let i = 0; i < high; i++) for (let j = 0; j < wide; j++) {
+			const dx = Math.max(0, inside - Math.min(j + .5, wide - j - .5) * SMALLER) / inside;
+			const dy = Math.max(0, inside - Math.min(i + .5, high - i - .5) * SMALLER) / inside;
+			const left = Math.max(0, 1 - Math.hypot(dx, dy));
+			const at = (i * wide + j) * 4;
+			image.data[at] = r;
+			image.data[at + 1] = g;
+			image.data[at + 2] = b;
+			image.data[at + 3] = 255 * a * left * left * (3 - 2 * left);
+		}
+		ctx.putImageData(image, 0, 0);
+		if (shades.size > 400) shades.clear();
+		shades.set(key, shade);
+		return shade;
+	}
+	function drawShade(ctx, x, y, w, h, color, reach = 26) {
+		const wide = Math.ceil(w / 16) * 16;
+		const high = Math.ceil(h / 8) * 8;
+		ctx.drawImage(shadeOf(wide, high, color, reach), x - (wide - w) / 2, y - (high - h) / 2, wide, high);
+	}
+	/**
+	* Darkness from one side of a part of the picture, which is gone where the free part begins.
+	* @param {number} from where it begins to be dark
+	* @param {number} to where it is as dark as it gets
+	* @param {boolean} [isDown] whether it goes up and down instead of left and right
+	*/
+	function drawFall(ctx, [x, y, w, h], from, to, strength, isDown = false) {
+		const ends = isDown ? [
+			0,
+			from,
+			0,
+			to
+		] : [
+			from,
+			0,
+			to,
+			0
+		];
+		const fall = ctx.createLinearGradient(...ends);
+		for (let i = 0; i <= 8; i++) {
+			const t = i / 8;
+			fall.addColorStop(t, `rgba(9,11,20,${strength * t * t * (3 - 2 * t)})`);
+		}
+		ctx.fillStyle = fall;
+		ctx.fillRect(x, y, w, h);
+	}
+	/** A thin line that fades out: to the right, or to both sides. */
+	function drawLine$1(ctx, x, y, w, color, { both = false, high = 1.5 } = {}) {
+		const { r, g, b, a } = rgba(color);
+		const line = ctx.createLinearGradient(x, 0, x + w, 0);
+		const clear = `rgba(${r},${g},${b},0)`;
+		if (both) {
+			line.addColorStop(0, clear);
+			line.addColorStop(.5, color);
+		} else line.addColorStop(0, color);
+		line.addColorStop(1, clear);
+		ctx.fillStyle = a ? line : clear;
+		ctx.fillRect(x, y - high / 2, w, high);
+	}
+	const IN = 110;
+	const OUT = 200;
+	const warm = /* @__PURE__ */ new Map();
+	/**
+	* How bright the light at a place is now, from 0 to 1: it comes and goes softly.
+	* @param {string} key says which place it is
+	*/
+	function warmth(key, isHere) {
+		const was = warm.get(key);
+		if (!isHere && !was) return 0;
+		const now = performance.now();
+		const since = was && now - was.time < 250 ? now - was.time : 0;
+		const before = was && now - was.time < 250 ? was.value : 0;
+		const value = Math.min(1, Math.max(0, before + (isHere ? since / IN : -since / OUT)));
+		if (!isHere && value === 0) warm.delete(key);
+		else warm.set(key, {
+			value,
+			time: now
+		});
+		return value;
+	}
+
+// src/look/surfaces.js
+	let surfaces = [];
+	const clearSurfaces = () => {
+		surfaces = [];
+	};
+	/** Something dark, or something light on top of it, was drawn here. */
+	function addSurface(x, y, w, h, dark = true) {
+		surfaces.push({
+			x,
+			y,
+			w,
+			h,
+			dark
+		});
+	}
+	/** Whether the topmost thing at this place is dark, as far as we know. */
+	function isOnDark(x, y) {
+		for (let i = surfaces.length - 1; i >= 0; i--) {
+			const s = surfaces[i];
+			if (x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h) return s.dark;
+		}
+		return false;
+	}
+
+// src/look/parts.js
+	function shape(ctx, x, y, w, h, radius) {
+		ctx.beginPath();
+		ctx.roundRect(x, y, Math.max(0, w), Math.max(0, h), Math.max(0, Math.min(radius, w / 2, h / 2)));
+	}
+	/** A colour that can be chosen: the only thing that still has an edge, so that it is seen. */
+	function drawSwatch(ctx, x, y, w, h, color, edge, line) {
+		const radius = 10;
+		shape(ctx, x + 2, y + 2, w - 4, h - 4, radius);
+		ctx.fillStyle = color;
+		ctx.fill();
+		shape(ctx, x + 2, y + 2, w - 4, h - 4, radius);
+		ctx.lineWidth = line;
+		ctx.strokeStyle = edge;
+		ctx.stroke();
+	}
+	const sizes = /* @__PURE__ */ new Map();
+	/** Forget how wide every text is, because the letters have changed. */
+	const forgetSizes = () => sizes.clear();
+	/** The largest letters, up to a limit, with which a text fits, and how wide it is then. */
+	function fitText(ctx, text, width, limit, weight = 400) {
+		const key = `${weight}|${limit}|${Math.round(width)}|${text}`;
+		let found = sizes.get(key);
+		if (found) return found;
+		ctx.font = `${weight} ${CommonGetFont(limit)}`;
+		const wide = ctx.measureText(text).width;
+		const size = Math.max(10, Math.min(limit, Math.floor(limit * width / wide)));
+		found = {
+			size,
+			wide: Math.min(width, wide * size / limit)
+		};
+		if (sizes.size > 3e3) sizes.clear();
+		sizes.set(key, found);
+		return found;
+	}
+	/** One line of text that becomes smaller when it is too long. Tells how wide it is. */
+	function drawLabel(ctx, text, x, y, width, { color = INK, limit = 28, align = "center", weight = 400 }) {
+		const { size, wide } = fitText(ctx, text, width, limit, weight);
+		ctx.font = `${weight} ${CommonGetFont(size)}`;
+		ctx.textAlign = align;
+		ctx.textBaseline = "middle";
+		ctx.fillStyle = color;
+		ctx.fillText(text, x, y + 1, width);
+		return wide;
+	}
+	/** The largest size at which a picture fits in a box, with its place in the middle of it. */
+	function fitted(picture, x, y, w, h) {
+		const scale = Math.min(w / picture.width, h / picture.height);
+		const width = picture.width * scale;
+		const height = picture.height * scale;
+		return [
+			x + (w - width) / 2,
+			y + (h - height) / 2,
+			width,
+			height
+		];
+	}
+	/** The grey light behind pictures of clothes and things, which can be of any colour. */
+	const drawPlate = (ctx, x, y, w, h, color = "#9AA2B8") => drawShade(ctx, x - 4, y - 4, w + 8, h + 8, color, 22);
+	/** The picture on a button: one of our icons, the game's own in light, or as it is. */
+	function drawPicture(ctx, address, x, y, w, h, color) {
+		const name = iconFor(address);
+		if (name) {
+			const size = Math.min(w, h, 100) * (name === "pray" ? .62 : .52);
+			drawIcon(ctx, name, x + w / 2, y + h / 2, size, color ?? colorOf(name));
+			return;
+		}
+		const picture = DrawGetImage(address);
+		if (!picture?.width) return;
+		const isThing = String(address).includes("Assets/");
+		if (isThing) drawPlate(ctx, x + 5, y + 5, w - 10, h - 10);
+		const inset = Math.min(w, h) * (isThing ? .08 : .14);
+		const place = fitted(picture, x + inset, y + inset, w - 2 * inset, h - 2 * inset);
+		ctx.imageSmoothingQuality = "high";
+		const before = ctx.globalAlpha;
+		if (color === FACES.off.icon) ctx.globalAlpha = before * .45;
+		ctx.drawImage(isThing ? picture : inLight(picture), ...place);
+		ctx.globalAlpha = before;
+	}
+	const placeKey = (x, y, w) => `${Math.round(x)},${Math.round(y)},${Math.round(w)}`;
+	/** Words and icons become violet while there is light behind them. */
+	const inkOf = (face, warm) => warm > .45 && face !== FACES.off ? PALE_VIOLET : face.ink;
+	/** The light behind a word: it reaches a little further than the word, and is gone there. */
+	function lightWord(ctx, left, y, wide, size, face, warm) {
+		const [reach, high] = [size * 1.3, size * 1.75];
+		const place = [
+			left - reach,
+			y - high / 2,
+			wide + 2 * reach,
+			high
+		];
+		if (face.light) drawLight(ctx, ...place, face.light);
+		drawLight(ctx, ...place, void 0, warm);
+	}
+	/** The light behind an icon. */
+	function lightSpot(ctx, x, y, size, face, warm) {
+		const place = [
+			x - size / 2,
+			y - size / 2,
+			size,
+			size
+		];
+		if (face.light) drawLight(ctx, ...place, face.light);
+		drawLight(ctx, ...place, void 0, warm);
+	}
+	/**
+	* A button with a text, a picture, or both.
+	* @param {{ label?: string, image?: string | null, face: import('./palette.js').Face,
+	*   hover?: boolean, isPlain?: boolean }} what `isPlain`: without the thin line that shows
+	*   that a word can be pressed
+	*/
+	function drawButton(ctx, x, y, w, h, { label, image, face, hover = false, isPlain }) {
+		ctx.save();
+		const text = label?.trim();
+		const middle = y + h / 2;
+		const warm = warmth(placeKey(x, y, w), hover);
+		const isDark = isOnDark(x + w / 2, middle) || face === FACES.clear;
+		const ink = inkOf(face, warm);
+		const color = warm > .45 ? PALE_VIOLET : face.icon;
+		if (image && !text) {
+			const size = Math.min(w, h, 130);
+			if (!isDark) drawShade(ctx, x + w / 2 - size / 2, middle - size / 2, size, size, SEAT, 34);
+			lightSpot(ctx, x + w / 2, middle, size * 1.3, face, warm);
+			drawPicture(ctx, image, x, y, w, h, color);
+		} else if (text) {
+			const limit = Math.max(17, Math.min(28, h * .46));
+			const side = image ? Math.min(h, w / 3) : 0;
+			const room = w - side - Math.min(24, w * .1);
+			const { wide } = fitText(ctx, text, room, limit);
+			const left = image ? x + side + 6 : x + (w - wide) / 2;
+			const [from, all] = [image ? x : left, image ? side + 6 + wide : wide];
+			if (!isDark) drawShade(ctx, from - 26, middle - limit * .95, all + 52, limit * 1.9, SEAT, 24);
+			lightWord(ctx, from, middle, all, limit, face, warm);
+			if (image) drawPicture(ctx, image, x, y, side, h, color ?? "#B3BCD6");
+			drawLabel(ctx, text, left, middle, room, {
+				color: ink,
+				limit,
+				align: "left"
+			});
+			if (!image && !isPlain && face !== FACES.off && face !== FACES.clear) drawLine$1(ctx, left - 14, middle + limit * .78, wide + 28, "rgba(238,241,251,0.42)", { both: true });
+		} else if (face.light || warm) lightWord(ctx, x, middle, w, h / 2, face, warm);
+		ctx.restore();
+	}
+	/** How much of a word is its tiny icon, and the room before that. */
+	const tail = ({ icon, image, size }) => icon || image ? {
+		tiny: size * .82,
+		gap: size * .5
+	} : {
+		tiny: 0,
+		gap: 0
+	};
+	/** How wide a word is, with its icon. */
+	function wordWidth(ctx, what) {
+		const { tiny, gap } = tail(what);
+		return fitText(ctx, what.text, what.width - tiny - gap, what.size, what.weight).wide + gap + tiny;
+	}
+	/**
+	* A word with a tiny icon after it, as in a list of files.
+	* @param {{ text: string, icon?: string, image?: string, size: number, width: number,
+	*   color?: string, face?: import('./palette.js').Face, hover?: boolean, key?: string,
+	*   weight?: number, turn?: number }} what
+	*/
+	function drawWord(ctx, x, y, { text, icon, image, size, width, color, face = FACES.rest, hover = false, key, weight, turn = 0 }) {
+		ctx.save();
+		const { tiny, gap } = tail({
+			icon,
+			image,
+			size
+		});
+		const warm = warmth(key ?? placeKey(x, y, width), hover);
+		const wide = fitText(ctx, text, width - tiny - gap, size, weight).wide;
+		const all = wide + gap + tiny;
+		if (!isOnDark(x + 4, y)) drawShade(ctx, x - 26, y - size * .95, all + 52, size * 1.9, SEAT, 24);
+		lightWord(ctx, x, y, all, size, face, warm);
+		const ink = warm > .45 ? INK : color ?? face.ink;
+		drawLabel(ctx, text, x, y, width - tiny - gap, {
+			color: ink,
+			limit: size,
+			align: "left",
+			weight
+		});
+		const tint = warm > .45 || face === FACES.chosen ? PALE_VIOLET : face.icon ?? "#8E98B8";
+		if (tiny) {
+			ctx.translate(x + wide + gap + tiny / 2, y);
+			if (turn) ctx.rotate(turn);
+			if (icon) drawIcon(ctx, icon, 0, 0, tiny, tint);
+			else drawTinyPicture(ctx, image, tiny, tint);
+		}
+		ctx.restore();
+	}
+	/** A few lines of text on the picture, of which the last one ends at a height. */
+	function drawNote(ctx, text, x, bottom, width, size) {
+		ctx.save();
+		ctx.font = `italic ${CommonGetFont(size)}`;
+		const lines = [""];
+		for (const word of text.split(/\s+/)) {
+			const longer = `${lines.at(-1)} ${word}`.trim();
+			if (ctx.measureText(longer).width > width && lines.at(-1)) lines.push(word);
+			else lines[lines.length - 1] = longer;
+		}
+		const high = size * 1.4;
+		const top = bottom - lines.length * high;
+		const wide = Math.max(...lines.map((line) => ctx.measureText(line).width));
+		if (!isOnDark(x, bottom)) drawShade(ctx, x - 40, top - 24, wide + 80, bottom - top + 48, SEAT, 44);
+		ctx.textAlign = "left";
+		ctx.textBaseline = "middle";
+		ctx.fillStyle = INK;
+		lines.forEach((line, i) => ctx.fillText(line, x, top + (i + .5) * high));
+		ctx.restore();
+	}
+	/** The game's own drawing where we have no icon, as dim as the others. */
+	function drawTinyPicture(ctx, image, size, tint) {
+		const name = iconFor(image);
+		if (name) return drawIcon(ctx, name, 0, 0, size, tint);
+		const picture = DrawGetImage(image);
+		if (!picture?.width) return;
+		ctx.globalAlpha *= tint === "#8E98B8" ? .6 : 1;
+		ctx.imageSmoothingQuality = "high";
+		ctx.drawImage(inLight(picture), ...fitted(picture, -size * .6, -size * .6, size * 1.2, size * 1.2));
+	}
+	/** Something to switch on and off: a ring, and a tick in it when it is on. */
+	function drawTick(ctx, x, y, w, h, { ticked, hover, off }) {
+		ctx.save();
+		if (off) ctx.globalAlpha *= .45;
+		const size = Math.min(w, h);
+		const [cx, cy] = [x + w / 2, y + h / 2];
+		const warm = warmth(placeKey(x, y, w), hover);
+		if (!isOnDark(cx, cy)) drawShade(ctx, x - 6, y - 6, w + 12, h + 12, SEAT, 26);
+		drawLight(ctx, cx - size, cy - size, size * 2, size * 2, void 0, warm);
+		ctx.beginPath();
+		ctx.arc(cx, cy, size * .36, 0, 2 * Math.PI);
+		ctx.lineWidth = 1.75;
+		ctx.strokeStyle = warm > .45 ? PALE_VIOLET : ticked ? `${TEAL}66` : "rgba(238,241,251,0.45)";
+		ctx.stroke();
+		if (ticked) drawIcon(ctx, "check", cx + 1, cy - 1, size * .72, TEAL);
+		ctx.restore();
+		addSurface(x, y, w, h);
+	}
+	/** A button whose left and right part go one back and one further. */
+	function drawBackNext(ctx, x, y, w, h, { label, image, face, side, under }) {
+		ctx.save();
+		const middle = y + h / 2;
+		const limit = Math.max(17, Math.min(28, h * .46));
+		const text = label?.trim();
+		const wide = text ? fitText(ctx, text, w - 72, limit).wide : 0;
+		if (!isOnDark(x + w / 2, middle)) drawShade(ctx, x - 8, y, w + 16, h, SEAT, 26);
+		if (face.light) lightWord(ctx, x + (w - wide) / 2, middle, wide, limit, face, 0);
+		const lit = {};
+		for (const [part, from, width] of [
+			[
+				"back",
+				x,
+				side
+			],
+			[
+				"middle",
+				x + (w - wide) / 2,
+				wide
+			],
+			[
+				"next",
+				x + w - side,
+				side
+			]
+		]) {
+			const warm = warmth(`${placeKey(x, y, w)},${part}`, under === part);
+			lit[part] = warm > .45;
+			if (part === "middle") lightWord(ctx, from, middle, width, limit, FACES.rest, warm);
+			else {
+				const spot = part === "back" ? x + 18 : x + w - 18;
+				const size = Math.min(h * 1.5, 80);
+				drawLight(ctx, spot - size / 2, middle - size / 2, size, size, void 0, warm);
+			}
+		}
+		const arrow = Math.min(26, h * .5);
+		const colorFor = (part) => lit[part] ? PALE_VIOLET : face.icon ?? "#B3BCD6";
+		drawIcon(ctx, "chevron-left", x + 18, middle, arrow, colorFor("back"));
+		drawIcon(ctx, "chevron-right", x + w - 18, middle, arrow, colorFor("next"));
+		if (image) drawPicture(ctx, image, x + 30, y, h, h, face.icon);
+		if (text) drawLabel(ctx, text, x + w / 2, middle, w - 72, {
+			color: face.ink,
+			limit
+		});
+		ctx.restore();
+	}
+	/** The hint next to a button that the mouse is on: words in soft darkness. */
+	function drawHint(ctx, text, { x, y, w, h }, onTheLeft) {
+		ctx.save();
+		const { wide } = fitText(ctx, text, 440, 24);
+		const left = onTheLeft ? x - 26 - wide : x + w + 26;
+		const middle = y + h / 2;
+		drawShade(ctx, left - 42, middle - 38, wide + 84, 76, HINT, 34);
+		drawLabel(ctx, text, left, middle, 440, {
+			limit: 24,
+			align: "left"
+		});
+		ctx.restore();
+	}
+	/** Something to fill in, or a list: a line to write on. */
+	function drawField(ctx, x, y, w, h) {
+		ctx.save();
+		if (!isOnDark(x + w / 2, y + h / 2)) drawShade(ctx, x - 14, y - 14, w + 28, h + 28, SEAT, 30);
+		drawLine$1(ctx, x, y + h - 1, w, "rgba(238,241,251,0.4)");
+		ctx.restore();
+		addSurface(x, y, w, h);
+	}
+	/** A bar is a line that fills up. */
+	function drawBar(ctx, x, y, w, h, value, color, rest = LINE) {
+		const high = Math.max(5, Math.min(12, h * .34));
+		const top = y + (h - high) / 2;
+		ctx.save();
+		if (!isOnDark(x + w / 2, y + h / 2)) drawShade(ctx, x - 20, y - 10, w + 40, h + 20, SEAT, 26);
+		shape(ctx, x, top, w, high, high / 2);
+		ctx.fillStyle = rest;
+		ctx.fill();
+		ctx.clip();
+		if (color) ctx.fillStyle = color;
+		else {
+			const fill = ctx.createLinearGradient(x, 0, x + w, 0);
+			fill.addColorStop(0, VIOLET);
+			fill.addColorStop(1, TEAL);
+			ctx.fillStyle = fill;
+		}
+		ctx.fillRect(x, top, w * value / 100, high);
+		ctx.restore();
+		addSurface(x, y, w, h);
+	}
+	/**
+	* A picture of something with its name under it.
+	* @param {() => void} [drawInside] draws the picture and the small signs on it
+	*/
+	function drawTile(ctx, x, y, w, h, { label, face, border, hover = false }, drawInside) {
+		ctx.save();
+		const text = label?.trim();
+		const foot = label ? 42 : 0;
+		const warm = warmth(placeKey(x, y, w), hover);
+		const isChosen = border || face === FACES.chosen;
+		if (!isOnDark(x + w / 2, y + h / 2)) drawShade(ctx, x - 10, y - 10, w + 20, h + 20, SEAT, 30);
+		const light = isChosen ? LIGHT_VIOLET : face.light;
+		if (light) drawLight(ctx, x - w * .22, y - h * .18, w * 1.44, h * 1.36, light);
+		drawLight(ctx, x - w * .22, y - h * .18, w * 1.44, h * 1.36, void 0, warm);
+		addSurface(x, y, w, h);
+		const plate = [
+			x + 7,
+			y + 7,
+			w - 14,
+			h - 14 - foot
+		];
+		if (face === FACES.off) ctx.globalAlpha *= .55;
+		drawPlate(ctx, ...plate, warm > .3 || isChosen ? "#B6B2DA" : void 0);
+		addSurface(...plate, false);
+		drawInside?.();
+		if (text) drawLabel(ctx, text, x + w / 2, y + h - 22, w - 10, {
+			color: isChosen || warm > .45 ? PALE_VIOLET : face.ink,
+			limit: 23
+		});
+		ctx.restore();
+	}
+
+// src/look/places.js
+/** @type {Record<string, [x: number, y: number, w: number, h: number]>} by the part's id */
+	const PLACES = {
+		"chat-search-room-header": [
+			0,
+			36,
+			2e3,
+			62
+		],
+		"chat-search-search-menu": [
+			460,
+			36,
+			1500,
+			122
+		],
+		"chat-search-room-grid": [
+			420,
+			150,
+			1552,
+			822
+		],
+		"chat-search-room-page": [
+			610,
+			290,
+			780,
+			420
+		],
+		"chat-search-filter-help-screen": [
+			510,
+			220,
+			980,
+			560
+		],
+		"chat-search-filter-unhide-confirm": [
+			560,
+			300,
+			880,
+			400
+		],
+		"information-sheet-screen": [
+			0,
+			0,
+			2e3,
+			1e3
+		],
+		"chat-admin-screen": [
+			390,
+			165,
+			1220,
+			670
+		],
+		"chatroom-admin-subscreen": [
+			400,
+			180,
+			1200,
+			640
+		],
+		"chat-block-item-screen": [
+			560,
+			270,
+			880,
+			460
+		],
+		"title-subscreen": [
+			400,
+			130,
+			1200,
+			740
+		]
+	};
+	const placeOf = (id) => PLACES[id];
+
+// src/look/plates.js
+	const HEIGHT = 44;
+	const ICON = 22;
+	const GAP = 9;
+	/** Signs that have another drawing next to a name than on a button. */
+	const SIGN = {
+		"Icons/Admin.png": ["crown", SIGNALS.amber],
+		"Icons/RoomWhitelist.png": ["user-check", TEAL],
+		"Icons/WhiteList.png": ["user-check", INK],
+		"Icons/BlackList.png": ["user-x", SIGNALS.danger],
+		"Icons/FriendList.png": ["users", INK],
+		"Icons/Lover.png": ["heart", SIGNALS.rose],
+		"Icons/Warning.png": ["alert-triangle", SIGNALS.amber],
+		"Icons/FocusEnabledWarning.png": ["focus-2", SIGNALS.amber]
+	};
+	/** What somebody is doing, by the game's name for it. */
+	const DOING = {
+		Crawl: "run",
+		Orgasm: "heart",
+		Preference: "settings",
+		Shop: "shopping-bag",
+		Struggle: "link",
+		Wardrobe: "hanger"
+	};
+	function drawSign(ctx, source, x, y) {
+		const [name = iconFor(source), color = INK] = SIGN[source] ?? [];
+		if (name) return drawIcon(ctx, name, x + ICON / 2, y, ICON, color);
+		const picture = DrawGetImage(source);
+		if (picture?.width) ctx.drawImage(inLight(picture), x, y - ICON / 2, ICON, ICON);
+	}
+	/** Three dots for somebody who types, or an icon for anything else. They come and go. */
+	function drawStatus(ctx, source, x, y) {
+		const [, kind, step] = source.match(/([A-Za-z]+)(\d)\.png$/);
+		ctx.save();
+		if (DOING[kind]) {
+			ctx.globalAlpha *= [
+				.55,
+				.8,
+				1
+			][step] ?? 1;
+			drawIcon(ctx, DOING[kind], x + 15, y, ICON, TEAL);
+		} else {
+			const alpha = ctx.globalAlpha;
+			for (let i = 0; i < 3; i++) {
+				ctx.globalAlpha = alpha * (i <= step ? 1 : .4);
+				ctx.beginPath();
+				ctx.arc(x + 5 + i * 11, y, 4, 0, 2 * Math.PI);
+				ctx.fillStyle = TEAL;
+				ctx.fill();
+			}
+		}
+		ctx.restore();
+	}
+	/**
+	* @param {{ place: { centre: number, zoom: number }, top: number, name?: string,
+	*   color?: string, signs: string[], status?: string, whisper?: boolean }} plate
+	* @returns {{ x: number, y: number, w: number, h: number } | null} where it is now
+	*/
+	function drawName(ctx, { place, top, name = "", color, signs, status, whisper }) {
+		if (!name && !signs.length && !status && !whisper) return null;
+		ctx.save();
+		const parts = signs.map(() => ICON);
+		if (status) parts.push(30);
+		if (whisper) parts.push(ICON);
+		const beside = parts.reduce((sum, width) => sum + width + GAP, 0);
+		let size = 24;
+		const setFont = () => {
+			ctx.font = `600 ${CommonGetFont(size)}`;
+		};
+		setFont();
+		let wide = ctx.measureText(name).width;
+		const room = Math.max(110, 236 - beside);
+		if (wide > room) {
+			size = Math.max(15, Math.floor(size * room / wide));
+			setFont();
+			wide = Math.min(room, ctx.measureText(name).width);
+		}
+		const w = Math.max(HEIGHT, wide + beside + 34 - (name ? 0 : GAP));
+		const x = Math.min(Math.max(4, place.centre - w / 2), 2e3 - w - 4);
+		drawShade(ctx, x - 16, top - 6, w + 32, 56, "rgba(9,11,20,0.72)", 34);
+		if (whisper) {
+			drawLight(ctx, x - 20, top - 10, w + 40, 64, "rgba(139,92,246,0.7)");
+			drawLine$1(ctx, x, top + HEIGHT - 5, w, LIGHT_VIOLET, {
+				both: true,
+				high: 2
+			});
+		}
+		const y = top + HEIGHT / 2;
+		let at = x + 17;
+		if (name) {
+			ctx.textAlign = "left";
+			ctx.textBaseline = "middle";
+			ctx.fillStyle = readable(color);
+			ctx.fillText(name, at, y + 1, room);
+			at += wide + GAP;
+		}
+		for (const sign of signs) {
+			drawSign(ctx, sign, at, y);
+			at += 31;
+		}
+		if (status) {
+			drawStatus(ctx, status, at, y);
+			at += 39;
+		}
+		if (whisper) drawIcon(ctx, "ear", at + ICON / 2, y, ICON, PALE_VIOLET);
+		ctx.restore();
+		return {
+			x,
+			y: top,
+			w,
+			h: HEIGHT
+		};
+	}
+
+// src/game/collect.js
+	let open = null;
+	/**
+	* Lets the game draw, and keeps what is wanted instead of showing it.
+	* @param {() => unknown} draw
+	* @param {(kind: string, what: object) => boolean} isWanted
+	*/
+	function collect(draw, isWanted) {
+		const found = {
+			button: [],
+			text: [],
+			note: [],
+			image: [],
+			bar: []
+		};
+		open = {
+			found,
+			isWanted
+		};
+		try {
+			draw();
+		} finally {
+			open = null;
+		}
+		return found;
+	}
+	/** @returns {boolean} whether this was kept, and must not be drawn now */
+	function keep(kind, what) {
+		if (!open?.isWanted(kind, what)) return false;
+		open.found[kind].push(what);
+		return true;
+	}
+	/** Does something as if the mouse were somewhere else. */
+	function withMouse([x, y], act) {
+		const before = [MouseX, MouseY];
+		[MouseX, MouseY] = [x, y];
+		try {
+			return act();
+		} finally {
+			[MouseX, MouseY] = before;
+		}
+	}
+	const NOWHERE = [-1, -1];
+	/**
+	* Passes a click on to the game, from the new place of a button to its old one.
+	* @param {{ from: number[], box: number[] }[]} buttons
+	* @param {number[]} panel where they are, all together
+	* @param {{ from: number[] }[]} all also those that cannot be seen now
+	*/
+	function clickMoved(buttons, panel, click, all = buttons) {
+		const hit = buttons.find(({ box }) => MouseIn(...box));
+		if (hit) return withMouse([hit.from[0] + hit.from[2] / 2, hit.from[1] + hit.from[3] / 2], click);
+		return all.some(({ from }) => MouseIn(...from)) || MouseIn(...panel) ? withMouse(NOWHERE, click) : click();
+	}
+
+// src/look/hall-plan.js
+	const LEFT$1 = 1560;
+	const TOP = 40;
+	/** How far a name may reach: to the edge of the picture, with some room left. */
+	const WIDE = 400;
+	/** The game's picture for each button, our shorter name for it, and our icon. */
+	const FIRST$1 = [
+		[
+			"Character",
+			"Profile",
+			"user"
+		],
+		[
+			"Dress",
+			"Wardrobe",
+			"shirt"
+		],
+		[
+			"Chat",
+			"Chat Rooms",
+			"message-dots"
+		],
+		[
+			"Shop",
+			"Shop",
+			"shopping-bag"
+		],
+		[
+			"Private",
+			"Private Room",
+			"bed"
+		],
+		[
+			"Introduction",
+			"Introduction",
+			"info-circle"
+		],
+		[
+			"Maid",
+			"Maid Quarters",
+			"brush"
+		],
+		[
+			"Management",
+			"Club Management",
+			"crown"
+		],
+		[
+			"Exit",
+			"Exit",
+			"door-exit"
+		]
+	];
+	const FOLDERS = {
+		Games: [
+			[
+				"ClubCard",
+				"Club Card Lounge",
+				"cards"
+			],
+			[
+				"Poker",
+				"Bondage Poker",
+				"cards"
+			],
+			[
+				"Battle",
+				"LARP Battles",
+				"swords"
+			],
+			[
+				"Platform",
+				"Bondage Brawl",
+				"run"
+			],
+			[
+				"Random",
+				"Gambling",
+				"dice-5"
+			],
+			[
+				"Arcade",
+				"Arcade",
+				"device-gamepad-2"
+			]
+		],
+		Adventures: [
+			[
+				"Explore",
+				null,
+				"search"
+			],
+			[
+				"Question",
+				"Look for Trouble",
+				"help-circle"
+			],
+			[
+				"Kidnap",
+				"Kidnappers League",
+				"hand-stop"
+			],
+			[
+				"Infiltration",
+				"Infiltration",
+				"spy"
+			],
+			[
+				"MagicSchool",
+				"Magic School",
+				"wand"
+			],
+			[
+				"MovieStudio",
+				"Movie Studio",
+				"movie"
+			],
+			[
+				"College",
+				"Visit the College",
+				"school"
+			]
+		],
+		Places: [
+			[
+				"Crafting",
+				"Item Crafting",
+				"hammer"
+			],
+			[
+				"Dojo",
+				"Shibari Dojo",
+				"torii"
+			],
+			[
+				"Gavel",
+				"Slave Market",
+				"gavel"
+			],
+			[
+				"Horse",
+				"Stable",
+				"horse"
+			],
+			[
+				"Refreshsments",
+				"Cafe",
+				"coffee"
+			],
+			[
+				"Diaper",
+				"The Nursery",
+				"home-heart"
+			],
+			[
+				"Camera",
+				"Photographic",
+				"camera"
+			],
+			[
+				"Magic",
+				"Houdini's Theater",
+				"masks-theater"
+			]
+		],
+		"Locked up": [
+			[
+				"Cell",
+				"Timer Cell",
+				"hourglass"
+			],
+			[
+				"Cage",
+				"Prison",
+				"prison"
+			],
+			[
+				"Asylum",
+				"Asylum",
+				"building-hospital"
+			]
+		]
+	};
+	const FOOT$1 = [[
+		"Changelog",
+		"What is new",
+		"news"
+	], [
+		"ServiceBell",
+		"Call a maid",
+		"bell-ringing"
+	]];
+	/** Whatever other addons add to the main hall. */
+	const OTHERS = "Addons";
+	/**
+	* Sorts the buttons that the game has drawn into the list.
+	* @template {{ image?: string, hint?: string, label?: string }} Button
+	* @param {Button[]} buttons
+	* @param {boolean} isEnglish our shorter names are English only; other languages keep the game's
+	*/
+	function sortHall(buttons, isEnglish) {
+		const left = [...buttons];
+		const take = (entries) => entries.flatMap(([picture, name, icon]) => {
+			const at = left.findIndex(({ image }) => image === `Icons/${picture}.png`);
+			if (at < 0) return [];
+			const [button] = left.splice(at, 1);
+			return [{
+				...button,
+				icon,
+				text: isEnglish && name || button.hint || button.label || ""
+			}];
+		});
+		const first = take(FIRST$1);
+		const foot = take(FOOT$1);
+		const folders = Object.entries(FOLDERS).map(([name, entries]) => ({
+			name,
+			words: take(entries)
+		}));
+		const others = left.map((one) => ({
+			...one,
+			text: one.hint || one.label || ""
+		}));
+		folders.push({
+			name: OTHERS,
+			words: others
+		});
+		return {
+			first,
+			foot,
+			folders: folders.filter(({ words }) => words.length)
+		};
+	}
+	const ROW = {
+		word: 41,
+		folder: 40,
+		child: 35
+	};
+	const SIZE = {
+		word: 25,
+		folder: 24,
+		child: 22
+	};
+	const INDENT = 34;
+	/** The list ends here, however much other addons add to a folder. */
+	const BOTTOM = 985;
+	/**
+	* Where every line of the list goes, from top to bottom.
+	* @param {ReturnType<typeof sortHall>} hall
+	* @param {string | null} open the name of the folder that is open
+	*/
+	function planHall({ first, folders }, open) {
+		const lines = [];
+		const others = TOP + first.length * ROW.word + 35 + folders.length * ROW.folder;
+		const inside = folders.find(({ name }) => name === open)?.words.length ?? 0;
+		const child = Math.min(ROW.child, (BOTTOM - others) / Math.max(1, inside));
+		let y = TOP;
+		const add = (kind, what) => {
+			const x = LEFT$1 + (kind === "child" ? INDENT : 0);
+			const high = kind === "child" ? child : ROW[kind];
+			const size = Math.min(SIZE[kind], high * .72);
+			lines.push({
+				kind,
+				x,
+				y,
+				high,
+				size,
+				width: 400 - (x - LEFT$1),
+				...what
+			});
+			y += high;
+		};
+		for (const word of first) add("word", word);
+		const line = y + 14;
+		if (first.length && folders.length) y += 27;
+		/** The thin line beside the open folder. */
+		let side = null;
+		for (const { name, words } of folders) {
+			add("folder", {
+				text: name,
+				isOpen: name === open
+			});
+			if (name !== open) continue;
+			side = {
+				x: 1569,
+				from: y,
+				to: y + words.length * child
+			};
+			for (const word of words) add("child", word);
+			y += 8;
+		}
+		return {
+			lines,
+			line: folders.length ? line : null,
+			side,
+			bottom: y
+		};
+	}
+
+// src/game/words.js
+	const REACH = 14;
+	/**
+	* Draws a word, with light behind it while the mouse is on it.
+	* @param {number} high how high the line is that the word stands in
+	* @returns {[x: number, y: number, w: number, h: number]} where a click counts for it
+	*/
+	function placeWord(x, y, high, what) {
+		const box = [
+			x - REACH,
+			y,
+			wordWidth(MainCanvas, what) + 28,
+			high
+		];
+		const hover = !what.off && !CommonIsMobile && MouseIn(...box);
+		const face = what.off ? FACES.off : what.face;
+		drawWord(MainCanvas, x, y + high / 2, {
+			...what,
+			face,
+			hover
+		});
+		return box;
+	}
+
+// src/game/look-hall.js
+	const FOOT = {
+		x: 60,
+		y: 928,
+		high: 40,
+		size: 22
+	};
+	const DARK = [1290, 1620];
+	const hall = {
+		all: [],
+		buttons: [],
+		folders: [],
+		open: "Games",
+		panel: [
+			0,
+			0,
+			0,
+			0
+		]
+	};
+	/** All buttons, also those of other addons, the tip, and the lines at the bottom. */
+	const isWanted = (kind, { from: [, y] }) => kind === "button" || kind === "note" || kind !== "image" && y > 880;
+	function drawList(sorted) {
+		const { lines, line, side, bottom } = planHall(sorted, hall.open);
+		drawFall(MainCanvas, [
+			DARK[0],
+			0,
+			2e3 - DARK[0],
+			1e3
+		], ...DARK, .9);
+		addSurface(1480, 0, 520, 1e3);
+		if (line) drawLine$1(MainCanvas, LEFT$1, line, 300, "rgba(238,241,251,0.3)");
+		if (side) {
+			MainCanvas.fillStyle = "rgba(238,241,251,0.2)";
+			MainCanvas.fillRect(side.x, side.from + 2, 1.5, side.to - side.from - 4);
+		}
+		hall.panel = [
+			LEFT$1 - 30,
+			20,
+			470,
+			bottom
+		];
+		hall.folders = [];
+		for (const { kind, x, y, high, text, icon, image, size, width, isOpen, off, hint, from } of lines) {
+			if (kind === "folder") {
+				const what = {
+					text,
+					icon: "chevron-down",
+					size,
+					width,
+					color: isOpen ? void 0 : SOFT,
+					turn: isOpen ? 0 : -Math.PI / 2,
+					key: `folder ${text}`
+				};
+				hall.folders.push({
+					text,
+					box: placeWord(x, y, high, what)
+				});
+				continue;
+			}
+			const box = placeWord(x, y, high, {
+				text,
+				icon,
+				image,
+				size,
+				width,
+				off,
+				key: `hall ${text}`
+			});
+			hall.buttons.push({
+				from,
+				box
+			});
+			if (hint?.startsWith(`${text} by `) && MouseIn(...box) && !CommonIsMobile) DrawHoverElements.push(() => DrawButtonHover(...box, hint));
+		}
+	}
+	function drawFoot(foot, { text, bar, note }) {
+		const { x, y, high, size } = FOOT;
+		drawShade(MainCanvas, -260, 760, 1080, 500, "rgba(9,11,20,0.78)", 240);
+		addSurface(0, 820, 700, 180);
+		if (note[0]) drawNote(MainCanvas, note[0].text, x, y - 16, 560, 26);
+		const line = {
+			color: SOFT,
+			limit: size,
+			align: "left"
+		};
+		let at = x;
+		if (text.length) at += drawLabel(MainCanvas, text[0].text, x, y + high / 2, 420, line) + 44;
+		if (bar.length) drawBar(MainCanvas, at, y, 420, high, bar[0].value);
+		for (const word of foot) {
+			const box = placeWord(at, y, high, {
+				...word,
+				size,
+				width: 420,
+				color: SOFT
+			});
+			hall.buttons.push({
+				from: word.from,
+				box
+			});
+			at = box[0] + box[2] + 26;
+		}
+	}
+	function drawHall(draw) {
+		const found = collect(draw, isWanted);
+		const sorted = sortHall(found.button, TranslationLanguage === "EN");
+		hall.all = found.button;
+		hall.buttons = [];
+		drawList(sorted);
+		drawFoot(sorted.foot, found);
+	}
+	function clickHall(click) {
+		const folder = hall.folders.find(({ box }) => MouseIn(...box));
+		if (!folder) return clickMoved(hall.buttons, hall.panel, click, hall.all);
+		hall.open = hall.open === folder.text ? null : folder.text;
+	}
+
+// src/game/look-lobby.js
+	const [LEFT, RIGHT] = [120, 1880];
+	const MIDDLE = 480;
+	const LARGE = 72;
+	/** In the main hall the same buttons have a hint, here the game gives them none. */
+	const WORDS = {
+		"Icons/Character.png": ["Profile", "Profile"],
+		"Icons/Dress.png": ["Appearance", "Wardrobe"]
+	};
+	const SIGNS$1 = {
+		Female: ["gender-female", SIGNALS.rose],
+		Male: ["gender-male", TEAL]
+	};
+	const lobby = {
+		buttons: [],
+		panel: [
+			0,
+			0,
+			0,
+			0
+		]
+	};
+	const middleOf = ({ from: [, y, , h] }) => y + (h ?? 100) / 2;
+	/** The line and the signs that belong to a club are at the same height as its button. */
+	function readClubs(found) {
+		const clubs = found.button.filter(({ label }) => label);
+		const nearest = (one) => clubs.toSorted((a, b) => Math.abs(middleOf(a) - middleOf(one)) - Math.abs(middleOf(b) - middleOf(one)))[0];
+		return clubs.map((club) => ({
+			...club,
+			about: found.text.find(({ text, from: [, y] }) => /[^-\s]/.test(text) && y > club.from[1] && y < club.from[1] + club.from[3])?.text,
+			signs: found.image.filter((image) => nearest(image) === club).map(({ source }) => SIGNS$1[/(\w+)\.png$/.exec(source)?.[1]]).filter(Boolean)
+		}));
+	}
+	/** All three names begin with the name of the game, which everybody here knows. */
+	const shortName = (name) => name.replace(/^Bondage Club (?=\S)/, "");
+	/** What is in brackets goes on a line of its own. */
+	const inLines = (about) => about.trim().split(/ *(?=[(（])/);
+	/** @param {number} faint how far the others step back while the mouse is on one of them */
+	function drawClub({ box, text, about, signs, off }, faint) {
+		const [x, , w] = box;
+		const centre = x + w / 2;
+		const hover = !faint && !off && MouseIn(...box) && !CommonIsMobile;
+		const warm = warmth(`club ${text}`, hover);
+		const back = warmth(`club ${text} back`, faint);
+		MainCanvas.save();
+		MainCanvas.globalAlpha = 1 - .55 * back;
+		const { wide } = fitText(MainCanvas, text, w - 60, LARGE, 300);
+		const light = [
+			centre - wide / 2 - 90,
+			405,
+			wide + 180,
+			150
+		];
+		drawLight(MainCanvas, ...light, void 0, warm);
+		const list = off ? [["lock", MUTED]] : signs;
+		list.forEach(([name, color], i) => {
+			const at = centre + (i - (list.length - 1) / 2) * 44;
+			drawIcon(MainCanvas, name, at, 402, 40, color);
+		});
+		const large = {
+			color: off ? FACES.off.ink : INK,
+			limit: LARGE,
+			weight: 300
+		};
+		drawLabel(MainCanvas, text, centre, MIDDLE, w - 60, large);
+		inLines(about ?? "").forEach((line, i) => {
+			const small = {
+				color: i || off ? MUTED : SOFT,
+				limit: i ? 19 : 23,
+				weight: 400
+			};
+			drawLabel(MainCanvas, line, centre, 546 + i * 32, w - 60, small);
+		});
+		MainCanvas.restore();
+	}
+	/** A text of the main hall, in the player's language. Nothing until it has been loaded. */
+	function fromHall(name) {
+		const text = TextGetInScope("Screens/Room/MainHall/Text_MainHall.csv", name);
+		return text.startsWith("MISSING") ? "" : text;
+	}
+	const isExit = ({ image }) => image === "Icons/Exit.png";
+	function drawLobby(draw) {
+		const found = collect(draw, () => true);
+		const clubs = readClubs(found);
+		const isEnglish = TranslationLanguage === "EN";
+		drawFall(MainCanvas, [
+			0,
+			0,
+			2e3,
+			440
+		], 0, 440, .86, true);
+		MainCanvas.fillStyle = "rgba(9,11,20,0.86)";
+		MainCanvas.fillRect(0, 440, 2e3, 180);
+		drawFall(MainCanvas, [
+			0,
+			620,
+			2e3,
+			380
+		], 1e3, 620, .86, true);
+		drawFall(MainCanvas, [
+			0,
+			0,
+			2e3,
+			160
+		], 160, 0, .7, true);
+		addSurface(0, 0, 2e3, 1e3);
+		const wide = (RIGHT - LEFT) / Math.max(1, clubs.length);
+		const three = clubs.map((club, i) => ({
+			...club,
+			text: shortName(club.label),
+			box: [
+				LEFT + i * wide,
+				350,
+				wide,
+				260
+			]
+		}));
+		const isOn = (club) => !club.off && MouseIn(...club.box) && !CommonIsMobile;
+		const chosen = three.find(isOn);
+		for (const club of three) drawClub(club, !!chosen && chosen !== club);
+		lobby.buttons = [...three];
+		const small = found.button.filter(({ label }) => !label);
+		const exit = small.find(isExit);
+		if (exit) {
+			const title = isEnglish ? "Chat Rooms" : fromHall("ChatRooms");
+			drawIcon(MainCanvas, "arrow-left", 76, 67, 32, SOFT);
+			const [, ...rest] = placeWord(112, 44, 46, {
+				text: title,
+				size: 34,
+				width: 700,
+				weight: 300,
+				key: "club back"
+			});
+			lobby.buttons.push({
+				...exit,
+				box: [
+					46,
+					rest[0],
+					rest[1] + 52,
+					rest[2]
+				]
+			});
+		}
+		let right = 1940;
+		for (const one of small.filter((button) => button !== exit)) {
+			const [name, english] = WORDS[one.image] ?? [];
+			const text = one.hint || isEnglish && english || name && fromHall(name) || "";
+			const what = {
+				text,
+				image: one.image,
+				size: 24,
+				width: 420,
+				color: SOFT,
+				key: `club ${text}`
+			};
+			const width = fitText(MainCanvas, text, 380, 24).wide + 32;
+			right -= width;
+			lobby.buttons.push({
+				...one,
+				box: placeWord(right, 44, 46, what)
+			});
+			right -= 44;
+		}
+	}
+	const clickLobby = (click) => clickMoved(lobby.buttons, lobby.panel, click);
+
+// src/game/picker.js
+	const ID = "bcgo-picker";
+	const CLUBS = {
+		"": "Classic",
+		X: "Expanded",
+		M: "Men's Lounge"
+	};
+	/** Shorter words for what the game has a whole sentence for. English only. */
+	const SHORT = {
+		"full-rooms": "Full rooms",
+		"locked-rooms": "Locked rooms",
+		"search-description": "Search descriptions"
+	};
+	const picker = {
+		/** @type {HTMLElement | null} */
+		root: null,
+		/** Every room that the game lists now, with its row. */
+		rooms: [],
+		/** The name of the only category that is shown: null for all, '' for everything else. */
+		chosen: null,
+		/** The game's labels that have our words, or a hint from us */
+		labels: [],
+		/** What is being written: `{ old }`, with the category that it changes, or null for a new one */
+		editing: null
+	};
+	const categories = () => roomList.categories ?? USUAL;
+	function changeCategories(list) {
+		roomList.categories = isUsual(list) ? null : list;
+		saveRoomList();
+	}
+	/** @returns {HTMLElement} */
+	function make(tag, { data = {}, on = {}, ...props } = {}, ...inside) {
+		const element = Object.assign(document.createElement(tag), props);
+		Object.assign(element.dataset, data);
+		for (const [name, act] of Object.entries(on)) element.addEventListener(name, act);
+		element.append(...inside.filter((part) => part !== null));
+		return element;
+	}
+	const word = (text, act, props = {}) => make("button", {
+		type: "button",
+		...props,
+		className: `bcgo-word ${props.className ?? ""}`,
+		textContent: text,
+		on: { click: act }
+	});
+	/** What is known about a room: only what its row says. Blindfolded people get no more than that. */
+	function readRow(row, room) {
+		const text = (part) => row.querySelector(`.chat-search-room-${part}`)?.textContent ?? "";
+		const [name, about, host] = [
+			"name",
+			"description",
+			"creator"
+		].map(text);
+		const { withFriends, full, game } = row.querySelector(".chat-search-room-join-button").dataset;
+		return {
+			row,
+			facts: {
+				text: `${name} . ${about}`,
+				friends: withFriends === "true",
+				games: game === "true",
+				maps: room.MapType === "Always" || room.MapType === "Hybrid",
+				full: full === "true"
+			},
+			search: `${name}\n${about}\n${host}`.toLowerCase()
+		};
+	}
+	/** Rooms that have what is written in the search field, before it is sent. */
+	function searched() {
+		const field = document.getElementById("InputSearch");
+		const wanted = field?.hidden ? "" : field?.value.trim().toLowerCase() ?? "";
+		const isGarbled = Player.ImmersionSettings?.ChatRoomMuffle && Player.GetBlindLevel() > 0;
+		if (!wanted || isGarbled) return picker.rooms;
+		return picker.rooms.filter(({ search }) => search.includes(wanted));
+	}
+	const number = (n) => make("span", {
+		className: "bcgo-number",
+		textContent: n
+	});
+	/** A name of a category in the column at the left. */
+	function drawLine({ name, all }, chosen, own = null) {
+		const isChosen = picker.chosen === chosen;
+		const pick = () => {
+			picker.chosen = chosen;
+			fillPicker();
+			ChatSearchRoomGrid.scrollTop = 0;
+		};
+		const change = () => edit(own);
+		return make("div", { className: "bcgo-line" }, word(name, pick, {
+			ariaPressed: String(isChosen),
+			data: { key: `pick ${name}` }
+		}), number(all.length), own && word("", change, {
+			className: "bcgo-pencil",
+			ariaLabel: `Change ${name}`
+		}));
+	}
+	/** A heading with the rooms that belong under it. */
+	function drawGroup({ name, rooms }) {
+		const isAlone = picker.chosen !== null;
+		const isShut = !isAlone && roomList.shut.includes(name);
+		const fold = () => {
+			const { shut } = roomList;
+			roomList.shut = shut.includes(name) ? shut.filter((one) => one !== name) : [...shut, name];
+			saveRoomList();
+			fillPicker();
+		};
+		return make("section", { className: "bcgo-rooms" }, make("h3", {}, word(name, fold, {
+			className: "bcgo-fold",
+			ariaExpanded: String(!isShut),
+			disabled: isAlone,
+			data: { key: `fold ${name}` }
+		}), number(rooms.length)), make("div", { hidden: isShut }, ...rooms.map(({ row }) => row)));
+	}
+	/** Shows the categories and the rooms as they are now. */
+	function fillPicker() {
+		const { root } = picker;
+		if (!root || !ChatSearchRoomGrid) return;
+		const key = document.activeElement?.dataset?.key;
+		const list = categories();
+		const rooms = searched();
+		const groups = sortRooms(rooms, list);
+		const others = groups.pop();
+		if (picker.chosen && !list.some(({ name }) => name === picker.chosen)) picker.chosen = null;
+		root.querySelector("nav").replaceChildren(drawLine({
+			name: "All rooms",
+			all: rooms
+		}, null), ...groups.map((group, i) => drawLine(group, group.name, list[i])), drawLine(others, ""), word("New category", () => edit(null), { className: "bcgo-new" }), ...roomList.categories ? [word("The usual ones", () => bringBack(), { className: "bcgo-usual" })] : []);
+		const only = picker.chosen === "" ? others : groups.find(({ name }) => name === picker.chosen);
+		const shown = only ? [{
+			name: only.name,
+			rooms: only.all
+		}] : [...groups, others];
+		const at = ChatSearchRoomGrid.scrollTop;
+		const parts = shown.filter((group) => group.rooms.length).map(drawGroup);
+		const none = rooms.length < picker.rooms.length ? "No room in this list has these words." : "There is no room here now.";
+		ChatSearchRoomGrid.replaceChildren(...parts.length ? parts : [make("p", {
+			className: "bcgo-none",
+			textContent: none
+		})]);
+		ChatSearchRoomGrid.scrollTop = at;
+		if (key) document.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+	}
+	function bringBack() {
+		changeCategories([...USUAL]);
+		picker.chosen = null;
+		closeEditor();
+	}
+	/** Opens the line in which a category gets its name and its words. */
+	function edit(old) {
+		picker.editing = { old };
+		const { root } = picker;
+		root.classList.add("bcgo-editing");
+		const form = root.querySelector("form");
+		form.hidden = false;
+		form.elements.name.value = old?.name ?? "";
+		form.elements.words.value = old?.words ?? "";
+		form.elements.words.required = !old?.kind;
+		form.querySelector(".bcgo-delete").hidden = !old;
+		countFitting();
+		form.elements.name.focus({ preventScroll: true });
+	}
+	function closeEditor() {
+		picker.editing = null;
+		picker.root.classList.remove("bcgo-editing");
+		picker.root.querySelector("form").hidden = true;
+		fillPicker();
+	}
+	function countFitting() {
+		const form = picker.root.querySelector("form");
+		const words = form.elements.words.value;
+		const { kind } = picker.editing.old ?? {};
+		const fits = matcher({
+			kind,
+			words
+		});
+		const n = picker.rooms.filter(({ facts }) => fits(facts)).length;
+		form.querySelector("output").textContent = words.trim() || kind ? `${n} ${n === 1 ? "room fits" : "rooms fit"}` : "";
+	}
+	function keepCategory(event) {
+		event.preventDefault();
+		const { old } = picker.editing;
+		const { name, words } = event.target.elements;
+		const written = {
+			...old,
+			name: name.value.trim(),
+			words: words.value.trim()
+		};
+		if (!written.name || !(written.words || written.kind)) return;
+		const rest = categories().filter((one) => one === old || one.name !== written.name);
+		changeCategories(old ? rest.map((one) => one === old ? written : one) : [written, ...rest]);
+		if (!old || picker.chosen === old.name) picker.chosen = written.name;
+		closeEditor();
+	}
+	function deleteCategory() {
+		const { old } = picker.editing;
+		changeCategories(categories().filter((one) => one !== old));
+		if (picker.chosen === old.name) picker.chosen = null;
+		closeEditor();
+	}
+	/** The line for a new category, or for one that is changed. */
+	function makeEditor() {
+		const field = (name, label, maxLength, placeholder) => make("label", { className: `bcgo-${name}` }, `${label} `, make("input", {
+			name,
+			maxLength,
+			placeholder,
+			autocomplete: "off",
+			required: true
+		}));
+		return make("form", {
+			hidden: true,
+			on: {
+				submit: keepCategory,
+				input: countFitting
+			}
+		}, field("name", "Name", 40, "Tea parties"), field("words", "Words", 400, "tea, cake, cookies"), make("output"), make("button", {
+			type: "submit",
+			className: "bcgo-word bcgo-save",
+			textContent: "Save"
+		}), word("Delete", deleteCategory, { className: "bcgo-delete" }), word("", closeEditor, {
+			className: "bcgo-close",
+			ariaLabel: "Close"
+		}));
+	}
+	/** The game must not take what is typed here for its own keys. */
+	function guardKeys(event) {
+		event.stopPropagation();
+		if (event.key === "Escape" && picker.editing) closeEditor();
+	}
+	/** Something about the search was changed, which counts from the next search on. */
+	const waitForSearch = () => ChatSearchRoomHeader.dataset.bcgoWait = "";
+	function makePicker() {
+		const space = ChatSearchGetSpace();
+		const isEnglish = TranslationLanguage === "EN";
+		picker.root = make("div", {
+			id: ID,
+			on: { keydown: guardKeys }
+		}, make("h2", { textContent: isEnglish && CLUBS[space] || ChatSearchGetSpaceName(space) }), make("nav", { ariaLabel: "Categories" }), makeEditor());
+		ChatSearchRoomGrid.before(picker.root);
+		document.getElementById("InputSearch")?.addEventListener("input", fillPicker);
+		ChatSearchSearchMenu.addEventListener("change", waitForSearch);
+		ChatSearchSearchMenu.addEventListener("click", noteChoice);
+		for (const [part, text] of Object.entries(SHORT)) {
+			const label = document.querySelector(`#chat-search-search-menu-${part} label`);
+			if (!label) continue;
+			if (isEnglish) label.dataset.bcgoWord = text;
+			else label.title = label.textContent.trim();
+			picker.labels.push(label);
+		}
+	}
+	const noteChoice = ({ target }) => target.closest("[role=\"radio\"]") && waitForSearch();
+	/** Puts our parts of the screen where they belong, also after the window changed its size. */
+	function placePicker() {
+		if (!ChatSearchRoomGrid || !ChatSearchRoomHeader || !ChatSearchSearchMenu) return;
+		if (!picker.root?.isConnected) makePicker();
+		ElementPositionFixed(picker.root, 0, 0, 2e3, 1e3);
+	}
+	/** Leaves nothing behind: the screen is closed, or the new look was switched off. */
+	function dropPicker() {
+		picker.root?.remove();
+		Object.assign(picker, {
+			root: null,
+			rooms: [],
+			editing: null
+		});
+		document.getElementById("InputSearch")?.removeEventListener("input", fillPicker);
+		ChatSearchSearchMenu?.removeEventListener("change", waitForSearch);
+		ChatSearchSearchMenu?.removeEventListener("click", noteChoice);
+		if (ChatSearchRoomHeader) delete ChatSearchRoomHeader.dataset.bcgoWait;
+		for (const label of picker.labels.splice(0)) {
+			delete label.dataset.bcgoWord;
+			label.removeAttribute("title");
+		}
+	}
+	/** Has the game make the rows for all rooms at once, and puts them in their categories. */
+	function listRooms(makeRows) {
+		const rooms = ChatSearchGetRooms();
+		const at = ChatSearchRoomGrid?.scrollTop ?? 0;
+		makeRows(rooms);
+		if (!ChatSearchRoomGrid || !picker.root) return;
+		const rows = ChatSearchRoomGrid.querySelectorAll(".chat-search-room");
+		picker.rooms = [...rows].map((row, i) => readRow(row, rooms[i]));
+		fillPicker();
+		ChatSearchRoomGrid.scrollTop = at;
+	}
+	/** The rooms that the server found are here. */
+	function noteAnswer() {
+		if (ChatSearchRoomHeader) delete ChatSearchRoomHeader.dataset.bcgoWait;
+	}
+
+// src/game/paper.js
+/** The city at night, for whoever is in no room yet. */
+	const NIGHT = "Backgrounds/BalconyNight.jpg";
+	const SMALL = [100, 50];
+	const sheet = {
+		key: "",
+		canvas: null
+	};
+	/** The page without anything on it. It only changes when what you can see changes. */
+	function sheetNow() {
+		const address = ChatRoomData || DrawGetCustomBackground(Player) !== void 0 ? roomOf() : NIGHT;
+		const image = DrawGetImage(address);
+		const dark = CharacterGetDarkFactor(Player);
+		const tints = Player.GetTints();
+		const key = JSON.stringify([
+			address,
+			!!image?.width,
+			dark,
+			tints
+		]);
+		if (key === sheet.key) return sheet.canvas;
+		sheet.key = key;
+		sheet.canvas ??= Object.assign(document.createElement("canvas"), {
+			width: 2e3,
+			height: 1e3
+		});
+		const ctx = sheet.canvas.getContext("2d");
+		ctx.fillStyle = "#0B0D17";
+		ctx.fillRect(0, 0, 2e3, 1e3);
+		if (image?.width) {
+			const small = document.createElement("canvas");
+			[small.width, small.height] = SMALL;
+			const tiny = small.getContext("2d");
+			tiny.imageSmoothingQuality = "high";
+			tiny.drawImage(image, 0, 0, ...SMALL);
+			const veils = [...tints.map(({ r, g, b, a }) => `rgba(${r},${g},${b},${a})`)];
+			for (const veil of [...veils, `rgba(0,0,0,${1 - .8 * dark})`]) {
+				tiny.fillStyle = veil;
+				tiny.fillRect(0, 0, ...SMALL);
+			}
+			ctx.imageSmoothingQuality = "high";
+			ctx.filter = "blur(14px)";
+			ctx.drawImage(small, -40, -20, 2080, 1040);
+			ctx.filter = "none";
+			ctx.fillStyle = "rgba(9,11,20,0.72)";
+			ctx.fillRect(0, 0, 2e3, 1e3);
+		}
+		return sheet.canvas;
+	}
+	function drawPaper() {
+		MainCanvas.drawImage(sheetNow(), 0, 0);
+		addSurface(0, 0, 2e3, 1e3);
+	}
+	/** Down to where somebody has a room of their own on such a page, while they are drawn. */
+	const niche = { bottom: null };
+	const edge = {
+		key: "",
+		canvas: null
+	};
+	/**
+	* The page once more, but only along the edges of such a room. Drawn over it, it lets the room
+	* fade into the page, and no frame is to be seen.
+	*/
+	function edgeOf({ x, y, w, h }) {
+		const key = [
+			sheet.key,
+			x,
+			y,
+			w,
+			h
+		].join();
+		if (key === edge.key) return edge.canvas;
+		edge.key = key;
+		edge.canvas = Object.assign(document.createElement("canvas"), {
+			width: w,
+			height: h
+		});
+		const ctx = edge.canvas.getContext("2d");
+		ctx.drawImage(sheet.canvas, -x, -y);
+		ctx.globalCompositeOperation = "destination-out";
+		const hole = document.createElement("canvas");
+		[hole.width, hole.height] = [w, h];
+		const inner = hole.getContext("2d");
+		for (const [from, to, isDown] of [
+			[
+				0,
+				w * .24,
+				false
+			],
+			[
+				w,
+				w * .76,
+				false
+			],
+			[
+				0,
+				h * .07,
+				true
+			],
+			[
+				h,
+				h * .93,
+				true
+			]
+		]) {
+			const fade = inner.createLinearGradient(...isDown ? [
+				0,
+				from,
+				0,
+				to
+			] : [
+				from,
+				0,
+				to,
+				0
+			]);
+			fade.addColorStop(0, "transparent");
+			fade.addColorStop(.5, "rgba(0,0,0,0.5)");
+			fade.addColorStop(1, "#000");
+			inner.globalCompositeOperation = from === 0 && !isDown ? "source-over" : "destination-in";
+			inner.fillStyle = fade;
+			inner.fillRect(0, 0, w, h);
+		}
+		ctx.drawImage(hole, 0, 0);
+		return edge.canvas;
+	}
+	/** Lets a picture on such a page fade out at its edges. */
+	function fadeEdges(box) {
+		if (sheet.canvas) MainCanvas.drawImage(edgeOf(box), box.x, box.y);
+	}
+	/** Somebody on such a page stands in a little room of their own. */
+	function drawInNiche(x, y, zoom, drawThem) {
+		const box = {
+			x: Math.round(x - 10 * zoom),
+			y: Math.max(0, Math.round(y - 20 * zoom)),
+			w: Math.round(520 * zoom),
+			h: Math.round(Math.min(1040 * zoom, 1e3 - Math.max(0, y - 20 * zoom)))
+		};
+		const { scene } = frame;
+		stage.ctx = MainCanvas;
+		let result;
+		inBox(box, () => {
+			drawRoom(MainCanvas, box);
+			niche.bottom = Math.min(box.y + box.h - 44, 985);
+			try {
+				result = drawThem();
+			} finally {
+				niche.bottom = null;
+			}
+			drawInFront(frame.scene);
+		});
+		fadeEdges(box);
+		addSurface(box.x + box.w * .12, box.y, box.w * .76, box.h, false);
+		frame.scene = scene;
+		return result;
+	}
+
+// src/look/room-plan.js
+/** The part of the screen that people have to themselves. */
+	const WIDTH = 1400;
+	/** So many people are shown at once. The others are on the next pages. */
+	const AT_ONCE = 5;
+	/** How large people are, and where the floor is, for one person up to five. */
+	const ZOOM = [
+		.94,
+		.94,
+		.94,
+		.88,
+		.8
+	];
+	const FLOOR = [
+		955,
+		955,
+		955,
+		935,
+		905
+	];
+	/** Two people do not stand at the two ends of the room. */
+	const WIDEST_STEP = 480;
+	/** The game draws somebody's shoes at this height of their picture. */
+	const SHOES = 960;
+	/** @typedef {{ zoom: number, floor: number, left: number, step: number }} Row */
+	/** @returns {Row} the row for a number of people */
+	function rowFor(count) {
+		const people = Math.min(5, Math.max(1, count));
+		const step = Math.min(WIDEST_STEP, WIDTH / people);
+		const left = (WIDTH - step * (people - 1)) / 2;
+		return {
+			zoom: ZOOM[people - 1],
+			floor: FLOOR[people - 1],
+			left,
+			step
+		};
+	}
+	/** The place of one person: the left top corner of their picture, as the game counts it. */
+	function placeIn(row, index) {
+		const centre = row.left + index * row.step;
+		return {
+			centre,
+			zoom: row.zoom,
+			x: centre - 250 * row.zoom,
+			y: row.floor - SHOES * row.zoom,
+			floor: row.floor
+		};
+	}
+	/** One step from where the row is to where it should be. */
+	function moveRow(row, goal, part) {
+		const moved = {};
+		for (const key in goal) {
+			const next = row[key] + (goal[key] - row[key]) * part;
+			moved[key] = Math.abs(goal[key] - next) < .002 ? goal[key] : next;
+		}
+		return moved;
+	}
+	/**
+	* Who comes first on a page. The last page is always full, so that people never change their
+	* size from one page to the next.
+	*/
+	const lastStart = (total) => Math.max(0, total - 5);
+	const pageStart = (start, total) => Math.min(Math.max(0, start), lastStart(total));
+	/** The page that somebody is on. */
+	const pageWith = (index, total) => pageStart(Math.floor(Math.max(0, index) / 5) * 5, total);
+	/** One page back (-1) or further (1). After the last page comes the first. */
+	function turnPage(start, total, by) {
+		const last = lastStart(total);
+		if (by > 0) return start >= last ? 0 : pageStart(start + 5, total);
+		if (start <= 0) return last;
+		return Math.max(0, (Math.ceil(start / 5) - 1) * 5);
+	}
+	const PLATE_HEIGHT = 44;
+	/**
+	* How high the name of somebody is. Other addons draw their signs along the top of the
+	* picture, just like the game; then the name goes above those.
+	*/
+	const plateTop = ({ y }, hasSigns) => Math.max(6, hasSigns ? y - 44 - 4 : y - 10);
+	/**
+	* Who is under the mouse: whoever is nearest, unless the mouse is above or below them.
+	* @param {ReturnType<typeof placeIn>[]} places
+	*/
+	function personAt(places, x, y) {
+		let nearest = -1;
+		let best = 1e400;
+		places.forEach(({ centre, zoom, y: top, floor }, i) => {
+			const away = Math.abs(x - centre);
+			if (away > 250 * zoom || y < top || y > floor + 40 * zoom) return;
+			if (away < best) [best, nearest] = [away, i];
+		});
+		return nearest;
+	}
+
+// src/look/pager.js
+	const [X, Y, W, H] = [
+		575,
+		938,
+		250,
+		48
+	];
+	const SIDE = 58;
+	/** Where it is, and where its two buttons are. */
+	const PAGER = {
+		box: [
+			X,
+			Y,
+			W,
+			H
+		],
+		back: [
+			X,
+			Y,
+			SIDE,
+			H
+		],
+		next: [
+			X + W - SIDE,
+			Y,
+			SIDE,
+			H
+		]
+	};
+	/** @param {'back' | 'next' | null} under the button that the mouse is on */
+	function drawPager(ctx, label, under) {
+		ctx.save();
+		drawShade(ctx, X - 20, Y - 10, W + 40, H + 20, "rgba(9,11,20,0.72)", 34);
+		for (const side of ["back", "next"]) {
+			const [x, y, w, h] = PAGER[side];
+			const warm = warmth(`pager ${side}`, side === under);
+			drawLight(ctx, x + w / 2 - 40, y + h / 2 - 40, 80, 80, void 0, warm);
+			drawIcon(ctx, side === "back" ? "chevron-left" : "chevron-right", x + w / 2, y + h / 2, 28, warm > .45 ? PALE_VIOLET : INK);
+		}
+		if (label) drawLabel(ctx, label, X + W / 2, Y + H / 2, W - 116, {
+			color: SOFT,
+			limit: 22
+		});
+		ctx.restore();
+	}
+
+// src/game/look-room.js
+/** What is being drawn now, and where everything was in the last frame. */
+	const view = {
+		row: null,
+		places: [],
+		/** Who stands at each of those places, as numbers in the game's list. */
+		indexes: [],
+		/** The person whose turn it is: their place, name and signs. */
+		now: null,
+		plates: [],
+		/** Where a thermometer can be clicked. */
+		meters: [],
+		/** Whether the room picture has been drawn in this frame. */
+		hasRoom: false,
+		drawing: false
+	};
+	const EVERYWHERE = () => RectMakeRect(0, 0, 2e3, 1e3);
+	/** Starts all over, as when somebody enters a room. */
+	function resetRoom() {
+		view.row = null;
+		view.places = [];
+		view.plates = [];
+		view.meters = [];
+		ChatRoomCharacterViewInitialize = true;
+	}
+	/** Where everybody stands now. The game can let them slide to a new place slowly. */
+	function rowNow() {
+		const goal = rowFor(ChatRoomCharacterViewCharacterCount);
+		if (!Player.GraphicsSettings?.SmoothZoom || ChatRoomCharacterViewInitialize || !view.row) view.row = goal;
+		else view.row = moveRow(view.row, goal, 1 - .9 ** (TimerRunInterval / 33));
+		ChatRoomCharacterViewInitialize = false;
+		return view.row;
+	}
+	/** The same people as the game would go through. Somebody who senses nothing is alone. */
+	function indexesNow() {
+		const list = [...ChatRoomCharacterDrawlist.keys()];
+		return ChatRoomCharacterViewCharacterCountTotal === 1 ? list.filter((i) => ChatRoomCharacterDrawlist[i].IsPlayer()) : list;
+	}
+	/** Which five people are in view: whoever comes first of them, and in which room that was. */
+	const page = {
+		room: null,
+		start: 0,
+		total: 0,
+		listing: false
+	};
+	/** The game has pages of ten, and keys for them: 0 is its first page and 10 its second. */
+	const NEITHER = 5;
+	/** Whether the game is asking who is there. It must not cut its list to ten then. */
+	const isListing = () => page.listing;
+	/** Lets the game find out who can be seen, then keeps only the page that is in view. */
+	function listPeople(list) {
+		if (!ChatRoomCharacterViewIsActive()) return list();
+		const asked = {
+			0: -1,
+			10: 1
+		}[ChatRoomCharacterViewOffset] ?? 0;
+		page.listing = true;
+		try {
+			list();
+		} finally {
+			page.listing = false;
+		}
+		const everybody = ChatRoomCharacterDrawlist;
+		const total = ChatRoomCharacterViewCharacterCountTotal;
+		const isNew = page.room !== ChatRoomData?.Name;
+		page.total = total;
+		if (isNew) {
+			page.room = ChatRoomData?.Name;
+			page.start = pageWith(everybody.findIndex((C) => C.IsPlayer()), total);
+		} else if (asked && total > 10) page.start = turnPage(page.start, total, asked);
+		page.start = pageStart(page.start, total);
+		ChatRoomCharacterViewOffset = NEITHER;
+		if (total <= 5) return;
+		ChatRoomCharacterDrawlist = everybody.slice(page.start, page.start + 5);
+		ChatRoomCharacterViewCharacterCount = 5;
+	}
+	/** The game's own pages, for when the look is switched off. */
+	function forgetPages() {
+		page.room = null;
+		if (ChatRoomCharacterViewOffset === NEITHER) ChatRoomCharacterViewOffset = 0;
+	}
+	const hasPages = () => page.total > 5 && ChatRoomCharacterViewIsActive();
+	/** @returns {boolean} whether this click was meant for the pager */
+	function clickPager() {
+		if (!hasPages() || !MouseIn(...PAGER.box)) return false;
+		const by = MouseIn(...PAGER.back) ? -1 : MouseIn(...PAGER.next) ? 1 : 0;
+		if (by) page.start = turnPage(page.start, page.total, by);
+		return true;
+	}
+	/** The game's button for its second page of ten is not needed next to our pager. */
+	function dropPageButtons() {
+		for (const name of ["NextCharacters", "PreviousCharacters"]) {
+			const at = ChatRoomMenuButtons.indexOf(name);
+			if (at >= 0) ChatRoomMenuButtons.splice(at, 1);
+		}
+	}
+	let signs = {
+		checked: 0,
+		has: false
+	};
+	/** Whether another addon draws something above people. */
+	function othersDrawSigns() {
+		if (CurrentTime - signs.checked < 2e3 && CurrentTime >= signs.checked) return signs.has;
+		const patched = bcModSdk.getPatchingInfo();
+		const has = ["ChatRoomCharacterViewDrawOverlay", "ChatRoomDrawCharacterStatusIcons"].some((name) => patched.get(name)?.hookedByMods.some((mod) => mod !== "BCGO"));
+		signs = {
+			checked: CurrentTime,
+			has
+		};
+		return has;
+	}
+	function drawEverybody(callback) {
+		const row = rowNow();
+		Object.assign(view, {
+			indexes: indexesNow(),
+			plates: [],
+			meters: []
+		});
+		view.places = view.indexes.map((index) => placeIn(row, ChatRoomCharacterViewCharacterCount === 1 ? 0 : index));
+		const hasSigns = othersDrawSigns();
+		view.places.every((place, i) => {
+			const C = ChatRoomCharacterDrawlist[view.indexes[i]];
+			view.now = {
+				C,
+				place,
+				top: plateTop(place, hasSigns),
+				signs: []
+			};
+			const result = callback(view.indexes[i], place.x, place.y, 500 * place.zoom, place.zoom);
+			view.plates.push(view.now);
+			return !result;
+		});
+		view.now = null;
+	}
+	/** Calls back for the person under the mouse only, as if the mouse were in the game's place. */
+	function findClicked(callback) {
+		const tell = (i, y) => {
+			const { x, zoom } = view.places[i];
+			callback(view.indexes[i], x, y, 500 * zoom, zoom);
+		};
+		const plate = view.plates.findLastIndex(({ box }) => box && MouseIn(box.x, box.y, box.w, box.h));
+		if (plate >= 0) {
+			const { x, zoom } = view.places[plate];
+			const left = Math.min(Math.max(x, MouseX - 499 * zoom), MouseX);
+			callback(view.indexes[plate], left, MouseY - 950 * zoom, 500 * zoom, zoom);
+			return;
+		}
+		const meter = view.meters.findLast(({ x, y, w, h }) => MouseIn(x, y, w, h));
+		if (!meter && MouseX >= 1400) return;
+		const i = meter ? meter.i : personAt(view.places, MouseX, MouseY);
+		if (i < 0) return;
+		const { y, zoom } = view.places[i];
+		tell(i, Math.max(y, MouseY - 899 * zoom));
+	}
+	function goThroughEverybody(callback, isDrawing) {
+		if (isDrawing) drawEverybody(callback);
+		else findClicked(callback);
+	}
+	/** Lets the game draw the room and everybody in it, then their names on top of all. */
+	function drawView(draw) {
+		Object.assign(view, {
+			drawing: true,
+			hasRoom: false
+		});
+		let result;
+		try {
+			result = draw();
+		} finally {
+			Object.assign(view, {
+				drawing: false,
+				now: null
+			});
+		}
+		for (const plate of view.plates) plate.box = drawName(MainCanvas, plate);
+		if (hasPages() && !CommonPhotoMode) {
+			const { start, total } = page;
+			const label = Player.GetBlindLevel() < 3 ? `${start + 1} – ${start + 5} / ${total}` : "";
+			const under = CommonIsMobile ? null : ["back", "next"].find((side) => MouseIn(...PAGER[side]));
+			drawPager(MainCanvas, label, under);
+		}
+		return result;
+	}
+	/**
+	* The game draws the room once behind every five people. Here it is one large room.
+	* @returns {unknown[] | null} what to draw it with, or null when it is there already
+	*/
+	function placeRoom(args) {
+		if (!view.drawing) return args;
+		if (view.hasRoom) return null;
+		view.hasRoom = true;
+		return [
+			args[0],
+			EVERYWHERE(),
+			...args.slice(2)
+		];
+	}
+	/** Remembers the name for the plate. */
+	function noteName(C) {
+		if (view.now?.C !== C) return false;
+		view.now.name = CharacterNickname(C);
+		view.now.color = CommonIsColor(C.LabelColor) ? C.LabelColor : "White";
+		return true;
+	}
+	const SIGNS = /^Icons\/(?!Rectangle\/)[\w/]+\.png$/;
+	/** Whether the signs that the game draws now go to the plate instead. */
+	let collecting = false;
+	function collectSigns(draw) {
+		if (!view.now) return draw();
+		collecting = true;
+		try {
+			return draw();
+		} finally {
+			collecting = false;
+		}
+	}
+	/** @returns {boolean} whether this picture is a sign that the plate shows */
+	function noteSign(source) {
+		if (!view.now || !SIGNS.test(source)) return false;
+		if (source === "Icons/Whisper.png") view.now.whisper = true;
+		else if (!collecting) return false;
+		else if (source.startsWith("Icons/Status/")) view.now.status = source;
+		else if (!view.now.signs.includes(source)) view.now.signs.push(source);
+		return true;
+	}
+	function noteMeter(X, Y, Zoom) {
+		if (!view.now) return;
+		view.meters.push({
+			i: view.plates.length,
+			x: X,
+			y: Y,
+			w: 100 * Zoom,
+			h: 500 * Zoom
+		});
+	}
+	/** The part of the picture in which everybody is, for a photo. */
+	function photoArea() {
+		const { left, step } = rowFor(ChatRoomCharacterViewCharacterCount);
+		if (ChatRoomCharacterViewCharacterCount > 2) return [
+			0,
+			0,
+			WIDTH,
+			1e3
+		];
+		const wide = 500 + step * (Math.max(1, ChatRoomCharacterViewCharacterCount) - 1);
+		return [
+			left - 250,
+			0,
+			wide,
+			1e3
+		];
+	}
+	/** Gives the chat its place at the side. The game's own handle for the map does the rest. */
+	let isAtSide = false;
+	function placeChat(on) {
+		const atSide = on && CurrentScreen === "ChatRoom" && ChatRoomCharacterViewIsActive();
+		if (atSide && ChatRoomMapViewSplitPosition !== 1400) ChatRoomMapViewSetSplitPosition(WIDTH);
+		if (!atSide && isAtSide && CurrentScreen === "ChatRoom") {
+			if (ChatRoomMapViewSplitPosition === 1400) ChatRoomMapViewSetSplitPosition(1e3);
+		}
+		if (CurrentScreen === "ChatRoom") isAtSide = atSide;
+	}
+
+// src/game/look.js
+	const look = {
+		on: false,
+		/** The game is drawing a frame, not handling a click. */
+		drawing: false,
+		/** This page is white paper in the game. */
+		paper: false
+	};
+	const SHEET = /^Backgrounds\/(Sheet|SheetWhite)\.jpg$/;
+	/** The brick wall and the brown bar where people choose a club, a room, or a friend. */
+	const WALLS = /^Backgrounds\/(BrickWall|Introduction)\.jpg$/;
+	const AT_WALLS = [
+		"ChatSelect",
+		"ChatSearch",
+		"FriendList"
+	];
+	const LETTERS = [
+		"Inter",
+		"Segoe UI",
+		"Arial"
+	];
+	/** Our letters in place of the game's usual ones. Any other letters were somebody's choice. */
+	function changeLetters(on) {
+		CommonFontStacks.Arial[0] = on ? LETTERS : ["Arial"];
+		for (const known of [
+			CommonGetFontName,
+			CommonGetFont,
+			DrawingGetTextSize
+		]) known.clearCache();
+		MainCanvas.font = CommonGetFont(36);
+		forgetSizes();
+	}
+	/** Switches the look on or off as a whole, whatever is on the screen. */
+	function change(on) {
+		look.on = on;
+		changeLetters(on);
+		dressPage(on);
+		resetRoom();
+		if (!on) forgetPages();
+		placeChat(on);
+		document.getElementById("InputChat")?.dispatchEvent(new InputEvent("input"));
+		ChatRoomSep.UpdateDisplayNames();
+		if (!on) dropPicker();
+		if (CurrentCharacter) DialogResize(false);
+		else CurrentScreenFunctions?.Resize?.(false);
+		if (CurrentScreen === "ChatSearch") ChatSearchSetPageRelative(0);
+	}
+	/** How many are in the room, for whoever can see that. */
+	function howMany() {
+		if (CurrentScreen !== "ChatRoom" || !ChatRoomData || Player.GetBlindLevel() >= 3) return "";
+		return `${ChatRoomCharacter.length} / ${ChatRoomData.Limit}`;
+	}
+	/** An admin is choosing a new place for somebody. */
+	const isMoving = () => CurrentScreen === "ChatRoom" && !CurrentCharacter && ChatRoomCharacterViewMoveTarget !== null;
+	const isUnder = (x, y, w, h) => MouseIn(x, y, w, h) && !CommonIsMobile;
+	/** Things that must be done before the effects of this plugin see them. */
+	const FIRST = {
+		DrawProcess(args, next) {
+			const on = settings.look && CurrentScreen !== "KinkyDungeon";
+			if (on !== look.on) change(on);
+			if (!on) return next(args);
+			placeChat(true);
+			tellPage({
+				letters: CommonGetFontName(),
+				people: howMany(),
+				isWhispering: ChatRoomTargetMemberNumber >= 0
+			});
+			clearSurfaces();
+			Object.assign(look, {
+				drawing: true,
+				paper: false
+			});
+			try {
+				return next(args);
+			} finally {
+				look.drawing = false;
+			}
+		},
+		DrawRoomBackground(args, next) {
+			if (!look.on) return next(args);
+			if (AT_WALLS.includes(CurrentScreen) && WALLS.test(args[0])) return next([NIGHT, ...args.slice(1)]);
+			const placed = placeRoom(args);
+			return placed ? next(placed) : void 0;
+		},
+		ChatRoomUpdateDisplay(args, next) {
+			return look.on ? listPeople(() => next(args)) : next(args);
+		},
+		ChatRoomCharacterViewIsActive(args, next) {
+			return !isListing() && next(args);
+		},
+		ChatRoomMenuBuild(args, next) {
+			const result = next(args);
+			if (look.on) dropPageButtons();
+			return result;
+		},
+		/** The name of the room in the chat, without the dashes between it and its signs. */
+		"ChatRoomSep._GetDisplayName"(args, next) {
+			const parts = next(args);
+			return look.on ? parts.filter((part) => part !== " - ") : parts;
+		},
+		ChatRoomClick(args, next) {
+			return look.on && clickPager() ? void 0 : next(args);
+		},
+		ChatSearchResize(args, next) {
+			const result = next(args);
+			if (look.on) placePicker();
+			return result;
+		},
+		ChatSearchGridUpdate(args, next) {
+			return look.on ? listRooms((rooms) => next([rooms])) : next(args);
+		},
+		ChatSearchResultResponse(args, next) {
+			noteAnswer();
+			return next(args);
+		},
+		ChatSearchUnload(args, next) {
+			dropPicker();
+			return next(args);
+		},
+		/** Names of rooms have one size here. The game makes long ones smaller, one after another. */
+		ElementFitText(args, next) {
+			return look.on && args[0]?.matches(".chat-search-room-title") ? void 0 : next(args);
+		},
+		/** The game's web pages: some have a smaller place now. */
+		ElementPositionFixed(args, next) {
+			const [part, , , , , ...rest] = args;
+			const place = look.on && placeOf(part?.id ?? part);
+			return next(place ? [
+				part,
+				...place,
+				...rest
+			] : args);
+		},
+		ChatRoomCharacterViewLoopCharacters(args, next) {
+			return look.on && look.drawing ? drawView(() => next(args)) : next(args);
+		},
+		DrawCharacter(args, next) {
+			const [, x, y, zoom, options, canvas] = args;
+			const target = options?.destCanvas ?? canvas ?? MainCanvas;
+			if (!look.on || !look.paper || target !== MainCanvas) return next(args);
+			return drawInNiche(x, y, zoom, () => next(args));
+		}
+	};
+	/** Things that are drawn in place of what the game draws. */
+	const LAST = {
+		DrawRoomBackground(args, next) {
+			look.paper = look.on && look.drawing && SHEET.test(args[0]);
+			return look.paper ? drawPaper() : next(args);
+		},
+		DrawButton(args, next) {
+			if (!look.on) return next(args);
+			const [x, y, w, h, label, color, image, hint, off, hintPlace] = args;
+			if (keep("button", {
+				from: [
+					x,
+					y,
+					w,
+					h
+				],
+				label,
+				image,
+				hint,
+				off
+			})) return void 0;
+			const isHere = isUnder(x, y, w, h);
+			const hover = isHere && !off;
+			if (!label && w === h && w < 75 && (image === "" || image === "Icons/Checked.png")) drawTick(MainCanvas, x, y, w, h, {
+				ticked: !!image,
+				hover,
+				off
+			});
+			else if (!label && !image && isColourful(color)) {
+				drawSwatch(MainCanvas, x, y, w, h, color, hover ? LIGHT_VIOLET : `${INK}99`, hover ? 4 : 1.5);
+				addSurface(x, y, w, h, !isLight(color));
+			} else {
+				const face = off ? FACES.off : faceFor(color);
+				drawButton(MainCanvas, x, y, w, h, {
+					label,
+					image,
+					face,
+					hover
+				});
+			}
+			MainCanvas.font = CommonGetFont(36);
+			if (hint && isHere && !CommonPhotoMode) DrawHoverElements.push(() => DrawButtonHover(...hintPlace ? RectGetFrame(hintPlace) : [
+				x,
+				y,
+				w,
+				h
+			], hint));
+		},
+		DrawBackNextButton(args, next) {
+			if (!look.on) return next(args);
+			const [x, y, w, h, label, color, image, back, forth, off, arrow, hintPlace] = args;
+			const side = Math.min(arrow ?? 1e400, w / 2);
+			const hover = isUnder(x, y, w, h) && !off;
+			const under = !hover ? null : MouseX > x + w - side ? "next" : MouseX <= x + side ? "back" : "middle";
+			const face = off ? FACES.off : faceFor(color);
+			drawBackNext(MainCanvas, x, y, w, h, {
+				label,
+				image,
+				face,
+				side,
+				under
+			});
+			MainCanvas.font = CommonGetFont(36);
+			if (hover) DrawHoverElements.push(() => {
+				const text = MouseX < x + side ? back?.() : MouseX >= x + w - side ? forth?.() : "";
+				DrawButtonHover(...hintPlace ? RectGetFrame(hintPlace) : [
+					x,
+					y,
+					w,
+					h
+				], text);
+			});
+		},
+		DrawButtonHover(args, next) {
+			if (!look.on) return next(args);
+			const [x, y, w, h, text] = args;
+			if (text) drawHint(MainCanvas, text, {
+				x,
+				y,
+				w,
+				h
+			}, MouseX > 1e3);
+		},
+		DrawText(args, next) {
+			const [text, x, y] = args;
+			if (keep("text", {
+				text,
+				from: [x, y]
+			})) return void 0;
+			return next(relit(args, 3, args[5]));
+		},
+		DrawTextFit(args, next) {
+			return next(relit(args, 4));
+		},
+		DrawTextWrap(args, next) {
+			if (!look.on) return next(args);
+			const [text, x, y, w, h, color, back, ...rest] = args;
+			if (keep("note", {
+				text,
+				from: [x, y]
+			})) return void 0;
+			if (back && isPaper(back)) {
+				drawField(MainCanvas, x, y, w, h);
+				return next([
+					text,
+					x,
+					y,
+					w,
+					h,
+					readable(color),
+					void 0,
+					...rest
+				]);
+			}
+			if (back || !isOnDark(x + w / 2, y + h / 2)) return next(args);
+			return next([
+				text,
+				x,
+				y,
+				w,
+				h,
+				readable(color),
+				void 0,
+				...rest
+			]);
+		},
+		DrawRect(args, next) {
+			const [x, y, w, h, color, canvas = MainCanvas] = args;
+			if (!look.on || !look.drawing || canvas !== MainCanvas) return next(args);
+			if (!(w > 24 && h > 24 && w * h < 15e5)) return next(args);
+			if (isPaper(color) || CurrentCharacter && !isDark(color)) {
+				const onDark = isOnDark(x + w / 2, y + h / 2);
+				if (look.paper && onDark) return drawField(MainCanvas, x, y, w, h);
+				if (CurrentCharacter && onDark && w > 100 && h > w) return drawTile(MainCanvas, x, y, w, h, {
+					label: " ",
+					face: faceFor(color)
+				});
+			}
+			const result = next(args);
+			addSurface(x, y, w, h, !isLight(color));
+			return result;
+		},
+		DrawEmptyRect(args, next) {
+			const [x, y, w, h, color, thickness, canvas = MainCanvas] = args;
+			if (!look.on || canvas !== MainCanvas || !isOnDark(x + 2, y + 2)) return next(args);
+			if (readable(color) === color) return next(args);
+			if (!w || !h) return next([
+				x,
+				y,
+				w,
+				h,
+				`${INK}30`,
+				thickness,
+				canvas
+			]);
+		},
+		DrawProgressBar(args, next) {
+			if (!look.on) return next(args);
+			const [x, y, w, h, value, color, rest] = args;
+			if (keep("bar", {
+				from: [
+					x,
+					y,
+					w,
+					h
+				],
+				value
+			})) return void 0;
+			drawBar(MainCanvas, x, y, w, h, Math.min(100, Math.max(0, value)), color, rest);
+		},
+		DrawPreviewBox(args, next) {
+			if (!look.on) return next(args);
+			const [x, y, path, label, options] = args;
+			const { Background, Vibrating, Border, Hover, Disabled, Icons, Width, Height } = options ?? {};
+			const w = Width || 225;
+			const h = Height || 275;
+			const hover = Hover && MouseHovering(x, y, w, h);
+			const face = Disabled ? FACES.off : faceFor(Background || "#fff");
+			drawTile(MainCanvas, x, y, w, h, {
+				label,
+				face,
+				border: Border,
+				hover
+			}, () => {
+				const size = Math.min(w, h - (label ? 44 : 0)) - 26;
+				const shake = () => Vibrating ? 1 + Math.floor(Math.random() * 3) : 0;
+				const left = x + (w - size) / 2 + shake();
+				const top = y + (h - (label ? 44 : 0) - size) / 2 + shake();
+				if (path) DrawImageResize(path, left, top, size, size);
+				DrawPreviewIcons(Icons ?? [], x + 12, y + 12);
+			});
+		},
+		DrawAssetGroupZone(args, next) {
+			const [C, zones, zoom, x, y, ratio, color, , fill, canvas = MainCanvas] = args;
+			if (!look.on) return next(args);
+			drawZones(canvas, {
+				boxes: zones.map((zone) => DialogGetCharacterZone(C, zone, x, y, zoom, ratio)),
+				isChosen: color === "#00FFFF",
+				ring: ZONE_RINGS[color] ?? color,
+				fill
+			});
+		},
+		/** The game's icons, wherever they are drawn by themselves on something dark. */
+		DrawImageEx(args, next) {
+			const [source, ctx, x, y, options] = args;
+			if (keep("image", {
+				source,
+				from: [x, y]
+			})) return true;
+			if (!look.on || ctx !== MainCanvas || typeof source !== "string" || !source.startsWith("Icons/")) return next(args);
+			if (noteSign(source)) return true;
+			const picture = DrawGetImage(source);
+			if (!picture?.width) return next(args);
+			const zoom = options?.Zoom ?? 1;
+			const w = (options?.Width ?? picture.width) * zoom;
+			const h = (options?.Height ?? picture.height) * zoom;
+			if (isMoving() && w > 20) {
+				drawShade(ctx, x - 12, y - 12, w + 24, h + 24, SEAT, 30);
+				addSurface(x, y, w, h);
+			}
+			if (!isOnDark(x + w / 2, y + h / 2)) return next(args);
+			const name = iconFor(source);
+			if (!name) return next([
+				inLight(picture),
+				ctx,
+				x,
+				y,
+				{
+					...options,
+					Width: w,
+					Height: h
+				}
+			]);
+			drawIcon(ctx, name, x + w / 2, y + h / 2, Math.min(w, h) * .62, colorOf(name));
+			return true;
+		},
+		DrawCharacterName(args, next) {
+			const [C, x, y, zoom, options] = args;
+			if (!look.on || (options?.canvas ?? MainCanvas) !== MainCanvas) return next(args);
+			if (noteName(C)) return void 0;
+			const place = {
+				centre: x + 250 * zoom,
+				zoom
+			};
+			const color = CommonIsColor(C.LabelColor) ? C.LabelColor : "White";
+			const below = niche.bottom ? niche.bottom - 58 : Math.min(950, y + 948 * zoom);
+			const top = CurrentCharacter ? y + 6 : below;
+			drawName(MainCanvas, {
+				place,
+				top,
+				name: CharacterNickname(C),
+				color,
+				signs: []
+			});
+		},
+		DrawStatus(args, next) {
+			return look.on ? collectSigns(() => next(args)) : next(args);
+		},
+		ChatRoomDrawCharacterStatusIcons(args, next) {
+			return look.on ? collectSigns(() => next(args)) : next(args);
+		},
+		DrawArousalThermometer(args, next) {
+			if (look.on) noteMeter(...args);
+			return next(args);
+		},
+		ChatRoomCharacterViewLoopCharacters(args, next) {
+			return look.on ? goThroughEverybody(args[0], look.drawing) : next(args);
+		},
+		ChatRoomPhoto(args, next) {
+			const isWhole = CurrentScreen === "ChatRoom" && !CurrentCharacter && args[4] === ChatRoomCharacter;
+			if (!look.on || !isWhole || !ChatRoomCharacterViewIsActive()) return next(args);
+			return next([...photoArea(), args[4]]);
+		},
+		/** Colours over the whole room reach as far as the room does. */
+		ChatRoomDrawArousalOverlay(args, next) {
+			if (!look.on || !ChatRoomCharacterViewIsActive()) return next(args);
+			const before = ChatRoomMapViewSplitPosition;
+			ChatRoomMapViewSplitPosition = 2e3;
+			try {
+				return next(args);
+			} finally {
+				ChatRoomMapViewSplitPosition = before;
+			}
+		},
+		ChatRoomDrawArousalScreenFilter: allOverTheRoom,
+		ChatRoomVibrationScreenFilter: allOverTheRoom,
+		DialogDraw(args, next) {
+			if (look.on) darkenDialog();
+			return next(args);
+		}
+	};
+	/** The game leaves black bars above and below a few people. In the wide room there are none. */
+	function allOverTheRoom(args, next) {
+		return next(look.on && ChatRoomCharacterViewIsActive() ? [
+			0,
+			1e3,
+			...args.slice(2)
+		] : args);
+	}
+	/** The arguments of a text, with a colour that can be read where it is drawn. */
+	function relit(args, at, canvas = MainCanvas) {
+		if (!look.on || !look.drawing || canvas !== MainCanvas || !isOnDark(args[1], args[2])) return args;
+		const color = readable(args[at]);
+		const lit = [...args];
+		lit[at] = color;
+		const back = args[at + 1];
+		if (back && (color !== args[at] || readable(back) === back)) lit[at + 1] = void 0;
+		return lit;
+	}
+	/** Behind the texts and buttons next to somebody who was clicked: the room gets dark there. */
+	function darkenDialog() {
+		const C = CharacterGetCurrent();
+		if (CommonPhotoMode) return;
+		const isTalk = DialogMenuMode === "dialog";
+		if (!isTalk && !(C?.FocusGroup && C.AllowItem)) return;
+		const [from, to] = isTalk ? [980, 1230] : [900, 1080];
+		drawFall(MainCanvas, [
+			from,
+			0,
+			2e3 - from,
+			1e3
+		], from, to, .88);
+		const dark = (from + to) / 2;
+		addSurface(dark, 0, 2e3 - dark, 1e3);
+	}
+	/** The game's colours for a part of somebody: free, with something on it, and blocked. */
+	const ZONE_RINGS = {
+		"#80808040": `${INK}80`,
+		"#D5A30080": "#FCD34DD0",
+		"#88000580": "#FCA5A5D0"
+	};
+	/**
+	* The parts of somebody that can be clicked. A small ring shows each one, and soft light which
+	* one the mouse is on or was chosen. Some have a colour: then the ring is full of it.
+	*/
+	function drawZones(ctx, { boxes, isChosen, ring, fill }) {
+		const [[x0, y0, w0]] = boxes;
+		const isHere = !CommonIsMobile && boxes.some((box) => MouseIn(...box));
+		const warm = warmth(`zone ${Math.round(x0)},${Math.round(y0)},${Math.round(w0)}`, isHere);
+		ctx.save();
+		for (const [x, y, w, h] of boxes) {
+			const around = [
+				x - w * .2,
+				y - h * .2,
+				w * 1.4,
+				h * 1.4
+			];
+			if (isChosen) drawLight(ctx, ...around, "rgba(139,92,246,0.85)");
+			drawLight(ctx, ...around, void 0, warm);
+			ctx.beginPath();
+			ctx.arc(x + w / 2, y + h / 2, fill ? 9 : 5, 0, 2 * Math.PI);
+			if (fill) {
+				ctx.fillStyle = fill;
+				ctx.fill();
+			}
+			ctx.lineWidth = 4;
+			ctx.strokeStyle = "rgba(9,11,20,0.5)";
+			ctx.stroke();
+			ctx.lineWidth = 2;
+			ctx.strokeStyle = isChosen || warm > .45 ? PALE_VIOLET : ring;
+			ctx.stroke();
+		}
+		ctx.restore();
+	}
+	/**
+	* Screens that are laid out anew. These come before the hooks of other addons, so that what
+	* those draw there finds its place, too.
+	*/
+	const LAID_OUT = {
+		MainHallDraw: drawHall,
+		MainHallClick: clickHall,
+		ChatSelectRun: drawLobby,
+		ChatSelectClick: clickLobby,
+		ChatSearchRun(draw) {
+			MainCanvas.fillStyle = "rgba(9,11,20,0.86)";
+			MainCanvas.fillRect(0, 0, 2e3, 1e3);
+			return collect(draw, (kind) => kind === "button");
+		},
+		ChatSearchClick: () => {}
+	};
+	function installLook(mod) {
+		for (const name in LAID_OUT) mod.hookFunction(name, 100, (args, next) => look.on ? LAID_OUT[name](() => next(args)) : next(args));
+		for (const name in FIRST) mod.hookFunction(name, 1, FIRST[name]);
+		for (const name in LAST) mod.hookFunction(name, -1, LAST[name]);
+	}
+
+// src/game/old-copy.js
+	function silenceOldCopy(mod) {
+		let isSilent = false;
+		mod.hookFunction("DrawProcess", 2, (args, next) => {
+			const old = globalThis.BCGPlus?.settings;
+			if (old && !isSilent) {
+				isSilent = true;
+				for (const name in old) if (typeof old[name] === "boolean") old[name] = false;
+				old.volume = 0;
+				console.info("BCGO: \"Bondage Club Graphics+\" is the old name of this plugin. Please delete it.");
+			}
+			return next(args);
+		});
+	}
+
 // src/game/settings-page.js
 	const EXIT = [
 		1815,
@@ -2587,21 +7024,25 @@
 		w: 540,
 		h: 740
 	};
-	const SWITCHES = [...PARTS, ...CHOICES];
+	const SWITCHES = [
+		LOOK,
+		...PARTS,
+		...CHOICES
+	];
 	const checkbox = (i) => [
 		150,
-		140 + i * 52,
-		44,
-		44
+		136 + i * 49,
+		42,
+		42
 	];
-	const sliderY = (i) => 690 + i * 52;
+	const sliderY = (i) => 702 + i * 52;
 	const strengthButton = (i) => [
 		600 + i * 170,
-		824,
+		832,
 		150,
-		56
+		54
 	];
-	const idOf = ({ name }) => `bcg-plus-${name}`;
+	const idOf = ({ name }) => `bcgo-${name}`;
 	function placeSliders() {
 		SLIDERS.forEach((slider, i) => {
 			ElementSetPosition(idOf(slider), 600, sliderY(i) - 12);
@@ -2622,10 +7063,11 @@
 			frame.preview = false;
 			frame.scene = null;
 		}
+		if (settings.look) fadeEdges(PREVIEW);
 	}
 	const settingsPage = {
-		Identifier: "BCGPlus",
-		ButtonText: "BCG+ Settings",
+		Identifier: "BCGO",
+		ButtonText: "BCGO Settings",
 		Image: "Icons/Light.png",
 		load() {
 			for (const slider of SLIDERS) {
@@ -2642,7 +7084,7 @@
 		run() {
 			const align = MainCanvas.textAlign;
 			MainCanvas.textAlign = "left";
-			DrawText("- Bondage Club Graphics+ -", 150, 105, "Black", "Gray");
+			DrawText("- Bondage Club Graphical Overhaul -", 150, 105, "Black", "Gray");
 			SWITCHES.forEach(([name, text], i) => {
 				const [x, y, w, h] = checkbox(i);
 				DrawText(text, x + 70, y + h / 2 + 1, "Black", "Gray");
@@ -2653,8 +7095,8 @@
 				DrawText(text, 150, sliderY(i), idle ? "Gray" : "Black", "Gray");
 				DrawText(`${settings[name]}${unit}`, 985, sliderY(i), "Black", "Gray");
 			});
-			DrawText("Strength", 150, 852, "Black", "Gray");
-			DrawText("Only you see and hear this. Blindfolds hide as much as before.", 150, 925, "Black", "Gray");
+			DrawText("Strength", 150, 860, "Black", "Gray");
+			DrawText("Only you see and hear this. Blindfolds hide as much as before.", 150, 928, "Black", "Gray");
 			MainCanvas.textAlign = "center";
 			STRENGTHS.forEach(([text], i) => DrawButton(...strengthButton(i), text, i === settings.strength ? "#8FD0F0" : "White"));
 			DrawButton(...EXIT, "", "White", "Icons/Exit.png");
@@ -2685,19 +7127,22 @@
 // src/main.js
 	function start() {
 		startPainter();
-		installHooks(bcModSdk.registerMod({
-			name: "BCG+",
-			fullName: "Bondage Club Graphics+",
+		const mod = bcModSdk.registerMod({
+			name: "BCGO",
+			fullName: "Bondage Club Graphical Overhaul",
 			version,
 			repository: homepage
-		}));
+		});
+		installHooks(mod);
+		installLook(mod);
+		silenceOldCopy(mod);
 		PreferenceRegisterExtensionSetting(settingsPage);
-		globalThis.BCGPlus = Object.freeze({
+		globalThis.BCGO = Object.freeze({
 			version,
 			settings,
 			surfaceOf
 		});
 	}
-	if (typeof bcModSdk !== "undefined" && typeof DrawRoomBackground === "function") start();
+	if (typeof bcModSdk !== "undefined" && typeof DrawRoomBackground === "function" && !globalThis.BCGO) start();
 
 })();

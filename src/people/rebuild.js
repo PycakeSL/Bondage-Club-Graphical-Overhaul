@@ -16,6 +16,7 @@ function keepMeasured(record, old) {
   record.shadow = old.shadow;
   if (listOf(old.layers) !== listOf(record.layers)) return;
   record.surface = old.surface;
+  record.late = old.late;
   const { apart } = old;
   record.kept = apart?.body
     ? {

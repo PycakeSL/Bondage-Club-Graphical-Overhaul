@@ -48,11 +48,11 @@ export async function run({ page, check, install }) {
           on = fresh(true);
         return [differ(off, on, 0).count, offSmall !== small()];
       };
-      BCGPlus.settings.plainWardrobe = false;
+      BCGO.settings.plainWardrobe = false;
       const usual = compare();
-      BCGPlus.settings.plainWardrobe = true;
+      BCGO.settings.plainWardrobe = true;
       const plain = compare();
-      BCGPlus.settings.plainWardrobe = false;
+      BCGO.settings.plainWardrobe = false;
       return { screen: CurrentScreen, usual, plain };
     });
     check(

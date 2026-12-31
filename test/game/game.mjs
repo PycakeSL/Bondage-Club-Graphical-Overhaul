@@ -2,49 +2,17 @@
 // invented room. The fake server lives in server.mjs.
 import { chromium } from 'playwright';
 import { LOOKS, SHINY, appearance, person } from './people.mjs';
-import { WINDOW, openRequests } from './server.mjs';
+import { WIDE, WINDOW, openRequests } from './server.mjs';
 
 /** Draw with the computer's real graphics card. */
 export const CARD = ['--enable-gpu', '--ignore-gpu-blocklist'];
 if (process.platform === 'win32') CARD.push('--use-angle=d3d11');
 
-/**
- * Some addons give the picture of every character room on both sides: 1000 pixels instead of
- * 500, with the character in the middle. What they change in the game, file by file.
- */
-const WIDER = {
-  GLDraw: [
-    [/GLDrawCanvas\.width = 1000;/, 'GLDrawCanvas.width = 2000;'],
-    [/(GLDrawClearRect\([\w.]+, 0, 0, )1000,/g, '$12000,'],
-    [/blinkOffset = 500;/, 'blinkOffset = 1000;'],
-    [/(src, gl, x, y, opts|- y - h, w, h), (0|blinkOffset)\)/g, '$1, $2 + 250)'],
-    [/(gl, Img, x, y), (0|blinkOffset),/g, '$1, $2 + 250,'],
-  ],
-  CommonDraw: [
-    [/\.width = 500;/g, '.width = 1000;'],
-    [/clearRect\(0, 0, 500,/g, 'clearRect(0, 0, 1000,'],
-  ],
-  Drawing: [
-    [/TempCanvas\.canvas\.width = CanvasDrawWidth;/, 'TempCanvas.canvas.width = 1000;'],
-    [/Width: 500 \* HeightRatio/, 'Width: 1000 * HeightRatio'],
-    [/(DrawImageEx\(Canvas, destCanvas, X \+ )XOffset \*/, '$1(XOffset - 250 * HeightRatio) *'],
-    [/(DrawCanvasSegment\(C\.Canvas, Left)/, '$1 + 250'],
-  ],
-};
+/** Nothing may leave this computer: for these browsers there is no other. */
+export const OFFLINE = '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1';
 
-async function widenPictures(page) {
-  for (const [file, changes] of Object.entries(WIDER))
-    await page.route(`**/Scripts/${file}.js*`, async (route) => {
-      const response = await route.fetch();
-      let body = await response.text();
-      for (const [from, to] of changes) {
-        const changed = body.replace(from, to);
-        if (changed === body) throw new Error(`The game's ${file}.js is no longer like ${from}`);
-        body = changed;
-      }
-      await route.fulfill({ response, body });
-    });
-}
+/** The plugin, with the new look of the screens on or off. Most tests know where the game has everything. */
+export const withLook = (plugin, look) => `${plugin}\nBCGO.settings.look = ${look};`;
 
 let windows = 0;
 /** What the server calls each page. */
@@ -58,37 +26,39 @@ export async function openGame(
     headed = false,
     args = process.env.SLOW ? [] : CARD,
     plugin,
+    look = false,
     wide = !!process.env.WIDE,
   } = {},
 ) {
-  const browser = await chromium.launch({ headless: !headed, args });
+  const browser = await chromium.launch({ headless: !headed, args: [...args, OFFLINE] });
   const page = await browser.newPage({ viewport: { width, height } });
-  nameOf.set(page, `window ${++windows}`);
+  nameOf.set(page, `window ${++windows}${wide ? WIDE : ''}`);
   await page.setExtraHTTPHeaders({ [WINDOW]: nameOf.get(page) });
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
-  // Nothing may leave this computer.
-  await page.route(
-    (target) => !target.href.startsWith(url) && !/^(data|blob):/.test(target.protocol),
-    (route) => route.abort(),
-  );
-  if (wide) await widenPictures(page);
   // The login screen and the main hall dress strangers at random, which would mean new
-  // pictures to fetch in every run.
-  await page.addInitScript(() =>
-    document.addEventListener('DOMContentLoaded', () => {
-      for (const name of [
-        'CharacterAppearanceFullRandom',
-        'CharacterFullRandomRestrain',
-        'InventoryWearRandom',
-      ])
-        if (window[name]) window[name] = () => null;
-    }),
+  // pictures to fetch in every run. Here they all wear the same.
+  await page.addInitScript(
+    (clothes) =>
+      document.addEventListener('DOMContentLoaded', () => {
+        for (const name of ['CharacterFullRandomRestrain', 'InventoryWearRandom'])
+          if (window[name]) window[name] = () => null;
+        window.CharacterAppearanceFullRandom = (C) => {
+          for (const { Group, Name, Color } of [
+            { Group: 'BodyStyle', Name: 'Original' },
+            ...clothes,
+          ])
+            InventoryWear(C, Name, Group, Color, undefined, undefined, undefined, false);
+          CharacterRefresh(C, false, false);
+        };
+        window.CharacterArchetypeClothes = () => {};
+      }),
+    appearance(LOOKS[1]),
   );
   // As a userscript manager does it: when the page is read, before the game starts.
   if (plugin)
     await page.addInitScript(
-      `document.addEventListener("DOMContentLoaded", () => {\n${plugin}\n});`,
+      `document.addEventListener("DOMContentLoaded", () => {\n${withLook(plugin, look)}\n});`,
     );
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForFunction(
@@ -112,7 +82,7 @@ export async function openGame(
 export async function login(page) {
   const me = {
     ...person(0),
-    Appearance: appearance(LOOKS[4]),
+    Appearance: appearance(LOOKS[2]),
     AccountName: 'TESTACCOUNT',
     Money: 100,
     Owner: '',
@@ -126,7 +96,12 @@ export async function login(page) {
   await page.waitForFunction(() => ServerIsLoggedIn() && CurrentScreen !== 'Login', null, {
     timeout: 30_000,
   });
-  await page.evaluate(() => CommonSetScreen('Online', 'ChatSearch'));
+  // One screen after the other, as for a player: the game does not stop loading the last one.
+  await page.evaluate(async () => {
+    await ScreenIsLoadingPromise;
+    await CommonSetScreen('Online', 'ChatSearch');
+    await ScreenIsLoadingPromise;
+  });
 }
 
 export async function enterRoom(
@@ -138,9 +113,14 @@ export async function enterRoom(
   );
   await page.evaluate(
     async (room) => {
+      await ScreenIsLoadingPromise;
       if (ChatRoomData) ChatRoomLeave();
       await CommonSetScreen('Online', 'ChatSearch');
       await ChatRoomSync(room);
+      await ScreenIsLoadingPromise;
+      // Right after a login the game can open the search page twice at once, faster than any
+      // player could, and then forgets about the first one.
+      for (const left of document.querySelectorAll('body > [id^=chat-search]')) left.remove();
     },
     {
       SourceMemberNumber: 100,
@@ -163,6 +143,9 @@ export async function enterRoom(
     },
   );
   await settle(page);
+  // The game sometimes keeps somebody as they were before the last picture had arrived.
+  await page.evaluate(() => ChatRoomCharacter.forEach((C) => CharacterLoadCanvas(C)));
+  await settle(page);
 }
 
 /** Waits until every picture the game asked for has arrived, and everybody on screen has been drawn with it. */
@@ -178,7 +161,7 @@ export async function settle(page) {
       const waiting = DrawLastCharacters.filter((c) => c.MustDraw).map((c) => `drawing ${c.Name}`);
       // The shine reads clothes from a store that only starts to load them when asked. Once
       // they are there, the game draws the character again.
-      if (window.BCGPlus) for (const c of DrawLastCharacters) BCGPlus.surfaceOf(c);
+      if (window.BCGO) for (const c of DrawLastCharacters) BCGO.surfaceOf(c);
       // With and without WebGL the game keeps its pictures in different places.
       for (const [url, { state }] of [...DrawImageCache.cache, ...(GLDrawImageCache?.cache ?? [])])
         if (![CachedImageState.LOADED, CachedImageState.FAILED].includes(state))

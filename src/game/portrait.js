@@ -4,7 +4,7 @@ import { drawBlindness, drawInFront, drawInRoom, inBox } from './draw-room.js';
 import { enterScene, frame } from './frame.js';
 
 /** The room that the profile was opened in. */
-function roomOf() {
+export function roomOf() {
   const custom = DrawGetCustomBackground(Player); // what the player is in, such as a VR headset
   if (custom !== undefined) return custom && `Backgrounds/${custom}.jpg`;
   if (ChatRoomData) return ChatRoomGetBackgroundURL();
@@ -13,8 +13,8 @@ function roomOf() {
   return `Backgrounds/${name && !/^(Sheet|White|Black)/.test(name) ? name : 'MainHall'}.jpg`;
 }
 
-/** Does what the game does for a room, on a canvas of its own. */
-function drawRoom(ctx, bounds) {
+/** Does what the game does for a room, on a canvas of its own or in a part of the picture. */
+export function drawRoom(ctx, bounds) {
   const { x, y, w, h } = bounds;
   const options = {
     blur: Player.GetBlurLevel(),

@@ -2,10 +2,12 @@
 // game's server.
 
 import { clamp } from './core/maths.js';
+import { readCategories } from './look/categories.js';
 
-const STORE = 'BCGPlus';
-/** Where they were while the plugin was called BC Room Light. */
-const OLD_STORE = 'BCRoomLight';
+const STORE = 'BCGO';
+const ROOMS_STORE = 'BCGORooms';
+/** Where they were while the plugin was called Bondage Club Graphics+, and BC Room Light. */
+const OLD_STORES = ['BCGPlus', 'BCRoomLight'];
 
 /** The names on the buttons, and how strong each one is. */
 export const STRENGTHS = [
@@ -26,6 +28,9 @@ export const PARTS = [
   ['soft', 'Slightly blurred background'],
   ['sharp', 'Sharper characters'],
 ];
+
+/** The new look of the game's screens. It is a part of its own: it works without the rest. */
+export const LOOK = ['look', 'New look for all screens, with the chat at the side'];
 
 /** Switches that are off until somebody wants them. */
 export const CHOICES = [['plainWardrobe', 'No effects where clothes and colours are chosen']];
@@ -55,13 +60,15 @@ export const SLIDERS = [
 
 export const settings = { strength: 1 };
 for (const { name, usual } of SLIDERS) settings[name] = usual;
-for (const [name] of PARTS) settings[name] = true;
+for (const [name] of [...PARTS, LOOK]) settings[name] = true;
 for (const [name] of CHOICES) settings[name] = false;
 // Somebody who told their computer to avoid movement gets none until they ask for it.
 settings.motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 try {
-  const saved = JSON.parse(localStorage.getItem(STORE) ?? localStorage.getItem(OLD_STORE) ?? '{}');
-  for (const [name] of [...PARTS, ...CHOICES])
+  const saved = JSON.parse(
+    [STORE, ...OLD_STORES].map((name) => localStorage.getItem(name)).find(Boolean) ?? '{}',
+  );
+  for (const [name] of [...PARTS, LOOK, ...CHOICES])
     if (typeof saved[name] === 'boolean') settings[name] = saved[name];
   for (const { name, low, high } of SLIDERS)
     if (Number.isFinite(saved[name])) settings[name] = clamp(saved[name], low, high);
@@ -70,6 +77,21 @@ try {
   /* unreadable settings: keep the defaults */
 }
 export const save = () => localStorage.setItem(STORE, JSON.stringify(settings));
+
+/**
+ * How rooms are listed: the player's own categories, or null as long as they are the usual ones,
+ * and the names of those that are folded.
+ */
+export const roomList = { categories: null, shut: ['Full'] };
+try {
+  const saved = JSON.parse(localStorage.getItem(ROOMS_STORE) ?? '{}');
+  roomList.categories = readCategories(saved.categories);
+  if (Array.isArray(saved.shut))
+    roomList.shut = saved.shut.filter((name) => typeof name === 'string').slice(0, 200);
+} catch {
+  /* unreadable: the usual categories */
+}
+export const saveRoomList = () => localStorage.setItem(ROOMS_STORE, JSON.stringify(roomList));
 
 /** The chosen strength as a number; 1 is normal. */
 export const strength = () => STRENGTHS[settings.strength][1];

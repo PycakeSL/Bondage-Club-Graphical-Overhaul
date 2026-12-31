@@ -16,8 +16,8 @@ async function sideBySide() {
   const sheet = Object.assign(document.createElement('canvas'), { width: 2000, height: 1000 });
   const nextFrame = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 120)));
   for (const on of [false, true]) {
-    for (const part in BCGPlus.settings) {
-      if (typeof BCGPlus.settings[part] === 'boolean') BCGPlus.settings[part] = on;
+    for (const part in BCGO.settings) {
+      if (typeof BCGO.settings[part] === 'boolean') BCGO.settings[part] = on && part !== 'look';
     }
     await nextFrame();
     const left = on ? 1000 : 0;
@@ -31,6 +31,7 @@ async function shoot(list) {
   const { browser, page, errors } = await openGame(server.url);
   await login(page);
   await page.addScriptTag({ path: PLUGIN });
+  await page.evaluate(() => (BCGO.settings.look = false));
   for (const background of list) {
     const shiny = clothes === 'shiny';
     await enterRoom(page, { people: Number(people), background, shiny });

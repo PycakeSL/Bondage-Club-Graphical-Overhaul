@@ -1,10 +1,24 @@
-# Bondage Club Graphics+
+# Bondage Club Graphical Overhaul
 
-BCG+ for short: a plugin that makes Bondage Club look better.
+BCGO for short: a plugin that makes Bondage Club look better.
 
 ![A rainy street without the plugin on the left, and with it on the right](example.jpg)
 
-It has nine parts, each with its own switch:
+It gives all screens a new look, and lights the rooms and everybody in them.
+
+**The new look:** no boxes. Words with a small icon beside them, on a dark, calm page, and what
+you point at lights up softly. The main hall is a short list, with the rest in folders. The list
+of chat rooms sorts itself into categories, and you can add your own. In a chat room people have
+the whole room to themselves, five at a time, and the chat lies next to them and covers nobody.
+Names are above people's heads: click one to whisper. Profiles, preferences, the settings of a
+room and all other pages follow. One switch turns the look off as a whole, and then the screens
+are the game's own again.
+
+**Categories of rooms** go by the words in the name and the description of a room, such as "afk"
+or "kidnap". Click "New category" at the left of the list to make one, or the pencil beside a
+category to change its words. They stay in this browser, and nobody else sees them.
+
+The light has nine parts, each with its own switch:
 
 - **Light:** characters take on the light and colour of the room picture.
 - **Shadows:** on the floor, pointing away from the light.
@@ -30,18 +44,20 @@ Only you see and hear it. It changes nothing for other players and sends nothing
 ## Install
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/) in your browser.
-2. Open [the plugin](https://github.com/PycakeSL/Bondage-Club-Graphics-Plus/raw/main/dist/bondage-club-graphics-plus.user.js)
+2. Open [the plugin](https://github.com/PycakeSL/Bondage-Club-Graphical-Overhaul/raw/main/dist/bondage-club-graphical-overhaul.user.js)
    and click **Install**.
 3. Reload the game.
 
 In Chrome and Edge, Tampermonkey may first ask you to allow user scripts in its
 extension settings. It also looks for new versions by itself, unless you switch that off.
 
-**Coming from BC Room Light?** That was the old name. Delete that script, because two at
-once would light everything twice. Your settings stay.
+**Coming from Bondage Club Graphics+ (BCG+) or BC Room Light?** Those were the old names. An
+installed BCG+ goes on getting every new version by itself, only its name in Tampermonkey stays
+the old one. To have the new name there too, install the plugin from the link above, delete the
+old script, and reload. Your settings stay.
 
-**Settings:** in the game, Preferences, Extensions, BCG+ Settings. There is a switch for each part,
-sliders for breathing and for the sound, and one strength for all, with a preview beside it.
+**Settings:** in the game, Preferences, Extensions, BCGO Settings. There is a switch for the look
+and for each part, sliders for breathing and for the sound, and one strength for all, with a preview beside it.
 
 **Want true colours while you dress?** The effects stay on in the wardrobe, too. Tick "No effects
 where clothes and colours are chosen" to switch them off in the wardrobe, when crafting, in the
@@ -61,8 +77,10 @@ shop and in colour pickers.
   stands still. They do not sway there.
 - **Your own room pictures:** they are never blurred, in case there is writing on them,
   and get no reflections or weather. Light, shadows and lamp glow do work.
-- **The map view and menus on paper:** there is no room picture to read, so people get even
-  light there, without shadows or weather.
+- **The map view:** there is no room picture to read, so people get even light there, without
+  shadows or weather. The chat stays where the game has it on a map. Without the new look, the
+  same goes for people on white pages.
+- **Kinky Dungeon** keeps its own look.
 
 If your computer is set to show less movement, breathing starts switched off.
 
@@ -70,6 +88,8 @@ If your computer is set to show less movement, breathing starts switched off.
 
 - The light is guessed from a flat picture. The brightest part of the room counts as the
   lamp, so a big white wall can fool it.
+- Which room belongs in which category is a guess from words, too. The words to start with are
+  in `src/look/categories.js`.
 - Which floors are wet or polished is a list made by eye, in `src/room/floors.js`, and so is
   the weather, in `src/room/weather.js`.
 - What is leather, latex or metal comes from the game's own tags, and from the names of
@@ -94,15 +114,16 @@ src/
   room/          reads the light of a room picture; its floor, glow, blur, weather, darkness
   people/        lights somebody; shine, shadows, reflections, movement, furniture
   sound/         the sound of the weather, and where the recordings are from
+  look/          the new look: colours, words, icons, stylesheets, room categories, layouts
   shaders/       the part that runs on the graphics card
-  game/          the only place that steps into the game: hooks, this frame, profile, settings
+  game/          the only place that steps into the game: hooks, this frame, pages, settings
 dist/            the finished plugin
 test/unit/       quick tests that need no game
 test/game/       tests that play in the real game, one file for each topic in suites/
 tools/           build, fetch the game, take pictures, measure speed
 ```
 
-Imports go one way: `game` uses `people`, `room` and `sound`, and those use `core`. They
+Imports go one way: `game` uses `people`, `room`, `sound` and `look`, and those use `core`. They
 know nothing of each other. The checks enforce this, and `eslint.config.js` lists
 everything the plugin uses of the game: when the game changes, look there first.
 
@@ -126,7 +147,8 @@ git config core.hooksPath tools/hooks
 Your own private words, such as your name, go in a file called `.private-words`, one on each
 line. Git ignores that file.
 
-[CLAUDE.md](CLAUDE.md) holds the rules for working on this with Claude.
+[DESIGN.md](DESIGN.md) says how every screen has to look, with the colours and the parts to build
+with. [CLAUDE.md](CLAUDE.md) holds the rules for working on this with Claude.
 
 The other tests run the real game offline, against a stand-in for its server. Nothing
 contacts the real one.
@@ -135,6 +157,7 @@ contacts the real one.
 pnpm game                       fetches a copy of the game's code, once
 pnpm test:game                  everything
 pnpm test:game shine movement   only these topics
+pnpm test:game "sounds, rooms"  only this part of a topic
 pnpm look MainHall,Bar 3 shiny  pictures of rooms, without and with the plugin
 pnpm speed                      what each part costs
 ```
@@ -145,6 +168,9 @@ everything with the wide pictures of characters that some addons make. Do not ru
 at once: that is too much for one computer, and pictures then arrive too late. The copy of
 the game and all pictures stay in `.game/`, which git ignores.
 
+Five games run side by side; `AT_ONCE=3` makes it three. A topic that takes long is split into
+parts, each in a game of its own, so a part must not count on what another one left behind.
+
 To release: raise the version in `package.json`, describe it in `CHANGELOG.md`, run
 `pnpm build`, and commit all of it.
 
@@ -152,6 +178,9 @@ To release: raise the version in `package.json`, describe it in `CHANGELOG.md`, 
 
 Copyright (C) 2026 PycakeSL. You may use, change and share this under the
 [GNU General Public License, version 3](LICENSE). It comes without any warranty.
+
+The icons are from [Tabler Icons](https://tabler.io/icons), under the
+[MIT license](src/look/icons/LICENSE).
 
 The recordings of rain and thunder have their own free licenses. Who made them is in
 [src/sound/README.md](src/sound/README.md); the heavy rain is by DWOBoyle, under

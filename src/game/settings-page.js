@@ -1,15 +1,16 @@
-// The page in the game: Preferences, Extensions, BCG+.
-import { CHOICES, PARTS, SLIDERS, STRENGTHS, save, settings } from '../settings.js';
+// The page in the game: Preferences, Extensions, BCGO Settings.
+import { CHOICES, LOOK, PARTS, SLIDERS, STRENGTHS, save, settings } from '../settings.js';
 import { drawInFront, inBox } from './draw-room.js';
 import { frame } from './frame.js';
+import { fadeEdges } from './paper.js';
 
 const EXIT = [1815, 75, 90, 90];
 const PREVIEW = { x: 1190, y: 200, w: 540, h: 740 };
-const SWITCHES = [...PARTS, ...CHOICES];
-const checkbox = (i) => [150, 140 + i * 52, 44, 44];
-const sliderY = (i) => 690 + i * 52;
-const strengthButton = (i) => [600 + i * 170, 824, 150, 56];
-const idOf = ({ name }) => `bcg-plus-${name}`;
+const SWITCHES = [LOOK, ...PARTS, ...CHOICES];
+const checkbox = (i) => [150, 136 + i * 49, 42, 42];
+const sliderY = (i) => 702 + i * 52;
+const strengthButton = (i) => [600 + i * 170, 832, 150, 54];
+const idOf = ({ name }) => `bcgo-${name}`;
 
 function placeSliders() {
   SLIDERS.forEach((slider, i) => {
@@ -32,11 +33,12 @@ function drawPreview() {
     frame.preview = false;
     frame.scene = null;
   }
+  if (settings.look) fadeEdges(PREVIEW);
 }
 
 export const settingsPage = {
-  Identifier: 'BCGPlus',
-  ButtonText: 'BCG+ Settings',
+  Identifier: 'BCGO',
+  ButtonText: 'BCGO Settings',
   Image: 'Icons/Light.png',
   load() {
     for (const slider of SLIDERS) {
@@ -53,7 +55,7 @@ export const settingsPage = {
   run() {
     const align = MainCanvas.textAlign;
     MainCanvas.textAlign = 'left';
-    DrawText('- Bondage Club Graphics+ -', 150, 105, 'Black', 'Gray');
+    DrawText('- Bondage Club Graphical Overhaul -', 150, 105, 'Black', 'Gray');
     SWITCHES.forEach(([name, text], i) => {
       const [x, y, w, h] = checkbox(i);
       DrawText(text, x + 70, y + h / 2 + 1, 'Black', 'Gray');
@@ -64,11 +66,11 @@ export const settingsPage = {
       DrawText(text, 150, sliderY(i), idle ? 'Gray' : 'Black', 'Gray');
       DrawText(`${settings[name]}${unit}`, 985, sliderY(i), 'Black', 'Gray');
     });
-    DrawText('Strength', 150, 852, 'Black', 'Gray');
+    DrawText('Strength', 150, 860, 'Black', 'Gray');
     DrawText(
       'Only you see and hear this. Blindfolds hide as much as before.',
       150,
-      925,
+      928,
       'Black',
       'Gray',
     );

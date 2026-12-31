@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, normalize } from 'node:path';
+import { widen } from './wider-pictures.mjs';
 
 const TYPES = {
   '.html': 'text/html',
@@ -21,17 +22,26 @@ const TYPES = {
   '.mp3': 'audio/mpeg',
 };
 
-// Stands in for socket.io, so the game never opens a connection.
+// Stands in for socket.io, so the game never opens a connection. A search for rooms gets an
+// answer, or the game would say after a while that the server does not answer.
 const FAKE_SOCKET = `window.io = () => {
 	const handlers = {};
+	let onFound = null;
 	const socket = { connected: true, sent: [], handlers, io: { on() {} },
-		on(name, fn) { (handlers[name] ??= []).push(fn); return socket; }, once() { return socket; }, off() { return socket; },
-		emit(name, data) { socket.sent.push([name, data]); return socket; }, disconnect() {}, connect() {} };
+		on(name, fn) { (handlers[name] ??= []).push(fn); return socket; },
+		once(name, fn) { if (name === 'ChatRoomSearchResult') onFound = fn; return socket; }, off() { return socket; },
+		emit(name, data) {
+			socket.sent.push([name, data]);
+			if (name === 'ChatRoomSearch') setTimeout(() => { onFound?.(window.fakeRooms ?? []); onFound = null; });
+			return socket;
+		}, disconnect() {}, connect() {} };
 	return (window.fakeSocket = socket);
 };`;
 
 /** The header with which every window of the game says which one it is. */
 export const WINDOW = 'x-window';
+/** At the end of its name: pictures of characters are wider in it, as with some addons. */
+export const WIDE = ' (wide)';
 const answering = new Set();
 
 /** What a window has asked for and not got yet. */
@@ -39,10 +49,9 @@ export const openRequests = (window) =>
   [...answering].filter((open) => open.window === window).map(({ path }) => path);
 
 export async function startServer({ game, cache, port = 0 }) {
-  const running = new Map();
+  const files = new Map(); // what a game has asked for before, also when there is no such file
   let active = 0;
   const queue = [];
-  const missing = new Set(); // what the game does not have either; asking again only costs time
   const fetched = [];
 
   const fromGit = (path) =>
@@ -72,14 +81,12 @@ export async function startServer({ game, cache, port = 0 }) {
         /* try the next place */
       }
     }
-    if (missing.has(path)) return null;
     const start = Date.now();
     const body = await fromGit(path);
     if (process.env.TRACE)
       console.log(
         `      ${Date.now() - start} ms from git, ${body ? 'found' : 'missing'}: ${path}`,
       );
-    if (!body) missing.add(path);
     if (body) {
       fetched.push(path);
       await mkdir(dirname(join(cache, path)), { recursive: true });
@@ -95,16 +102,13 @@ export async function startServer({ game, cache, port = 0 }) {
     if (path.startsWith('..')) return response.writeHead(403).end();
     if (path.endsWith('socket.io.min.js'))
       return response.writeHead(200, { 'content-type': 'text/javascript' }).end(FAKE_SOCKET);
-    if (!running.has(path))
-      running.set(
-        path,
-        load(path).finally(() => running.delete(path)),
-      );
+    if (!files.has(path)) files.set(path, load(path));
     const open = { window: request.headers[WINDOW], path };
     answering.add(open);
-    const body = await running.get(path);
+    let body = await files.get(path);
     answering.delete(open);
     if (!body) return response.writeHead(404).end();
+    if (open.window?.endsWith(WIDE)) body = widen(path, body);
     response
       .writeHead(200, {
         'content-type': TYPES[extname(path)] ?? 'application/octet-stream',

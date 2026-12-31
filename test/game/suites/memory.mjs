@@ -30,9 +30,9 @@ export async function run({ page, check, install }) {
       CurrentTime += ms;
       CharacterLoadCanvas(C);
       snap(true);
-      return BCGPlus.surfaceOf(C);
+      return BCGO.surfaceOf(C);
     };
-    rebuild(0);
+    rebuild(20_000); // the map is made anew every 10 seconds: not between the two below
     rebuild(2500);
     const a = rebuild(2500),
       b = rebuild(200),
@@ -46,7 +46,7 @@ export async function run({ page, check, install }) {
     return {
       animated: a === b,
       same,
-      trousersOff: BCGPlus.surfaceOf(C)
+      trousersOff: BCGO.surfaceOf(C)
         ?.getContext('2d')
         .getImageData(215, 580 + CanvasUpperOverflow, 1, 1).data[0],
     };

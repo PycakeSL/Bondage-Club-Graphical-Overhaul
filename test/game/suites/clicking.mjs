@@ -31,11 +31,11 @@ export async function run({ page, check, store, install }) {
         DialogChangeFocusToGroup(C, 'ItemHead');
         DialogChangeMode('colorItem');
         const during = [DialogMenuMode, differ(snap(false), snap(true)).count];
-        BCGPlus.settings.plainWardrobe = true;
+        BCGO.settings.plainWardrobe = true;
         during.push(differ(snap(false), snap(true), 0).count);
         DialogChangeMode('items');
         during.push(differ(snap(false), snap(true)).count);
-        BCGPlus.settings.plainWardrobe = false;
+        BCGO.settings.plainWardrobe = false;
         return during;
       });
       check(

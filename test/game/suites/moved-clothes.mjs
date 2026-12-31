@@ -32,7 +32,7 @@ export async function run({ page, check, install }) {
   await page.evaluate(() => {
     const all = (canvas) => partOf(canvas, 0, 0, 500, 1850);
     window.bare = all(ChatRoomCharacter[0].Canvas);
-    window.bareMap = all(BCGPlus.surfaceOf(ChatRoomCharacter[0])); // her dress has a ring
+    window.bareMap = all(BCGO.surfaceOf(ChatRoomCharacter[0])); // her dress has a ring
     /** The box around every pixel that passes. */
     window.boxOf = (passes) => {
       const box = [500, 1850, 0, 0];
@@ -53,7 +53,7 @@ export async function run({ page, check, install }) {
     const { drawn, shines } = await page.evaluate(() => {
       const C = ChatRoomCharacter[0],
         now = allOf(C.Canvas),
-        map = allOf(BCGPlus.surfaceOf(C));
+        map = allOf(BCGO.surfaceOf(C));
       return {
         drawn: boxOf((i) => [0, 1, 2, 3].some((k) => Math.abs(now[i + k] - bare[i + k]) > 24)),
         shines: boxOf((i) => map[i + 1] - bareMap[i + 1] > 60),

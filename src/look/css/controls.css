@@ -1,0 +1,357 @@
+/* Buttons, fields and lists on every screen. All files here are put inside one rule for the
+   whole page, and are only there while the look is switched on. Nothing has a box: a button is
+   its word or its icon, and soft light behind it shows what the mouse is on. */
+
+font-family: var(--bcgo-letters), sans-serif;
+
+--bcgo-glow: radial-gradient(
+  closest-side,
+  rgb(139 92 246 / 64%),
+  rgb(139 92 246 / 29%) 55%,
+  rgb(139 92 246 / 8%) 80%,
+  transparent
+);
+--bcgo-glow-row: linear-gradient(
+  90deg,
+  transparent,
+  rgb(139 92 246 / 42%) 8%,
+  rgb(139 92 246 / 20%) 60%,
+  transparent
+);
+--bcgo-under: linear-gradient(90deg, rgb(238 241 251 / 38%), rgb(238 241 251 / 8%));
+
+/* ------------------------------------------------------------------------- buttons */
+
+[screen-generated],
+.screen,
+.dark-label,
+.light-label {
+  color: var(--bcgo-ink);
+}
+
+.button {
+  --button-color: transparent;
+  --disabled-color: transparent;
+  --hover-color: transparent;
+  --active-color: transparent;
+  --checked-color: transparent;
+}
+
+.button-styling {
+  background: none;
+  border-color: transparent;
+  border-radius: 0;
+  color: var(--bcgo-ink);
+  font-weight: 400;
+  isolation: isolate;
+  transition: color 0.12s;
+
+  /* The light. The game has this part, too: as the dark edge of a button that is pressed. */
+  &::before {
+    background: var(--light, none);
+    border: 0 !important;
+    content: '';
+    inset: calc(-1 * var(--reach-y, 0.14em)) calc(-1 * var(--reach-x, 0.2em));
+    opacity: var(--light-at-rest, 0);
+    pointer-events: none;
+    position: absolute;
+    transition: opacity 0.16s;
+    z-index: -1;
+  }
+}
+
+.button-styling {
+  --light: var(--bcgo-glow);
+}
+
+/* Our icons have some room around them, which small ones do not need. */
+.button-icon,
+.contextual-menu-item .button-image {
+  scale: 1.35;
+}
+
+.button-styling > .button-label {
+  background-color: transparent !important;
+}
+
+/* The words begin next to their icon, so that a column of them has one edge. */
+.button-label-right {
+  text-align: left;
+}
+
+/* Room for the tails of letters such as g and y, which the game cuts off. */
+.button-label-center,
+.button-label-left,
+.button-label-right,
+.layering-pair-text,
+#dialog-activity-status,
+#dialog-crafted-status,
+#dialog-crafted-footer,
+[id^='key-name-'],
+[id^='key-contexts-'],
+#chat-search-search-menu .element-settings-label.element-settings-label,
+#chat-search-room-grid .chat-search-room .chat-search-room-name {
+  margin-block: -0.2em;
+  padding-block: 0.2em;
+}
+
+/* What is chosen keeps some of the light. */
+.button-styling[aria-checked='true'],
+.button-styling[aria-selected='true'],
+.button-styling[aria-expanded='true'] {
+  --light-at-rest: 0.62;
+  color: var(--bcgo-pale);
+}
+
+@media (hover: hover) {
+  .button-styling:hover:not(:disabled, [aria-disabled='true']) {
+    --light-at-rest: 1;
+    color: var(--bcgo-pale);
+  }
+}
+
+.button-styling:active,
+.button-styling[data-active] {
+  --light-at-rest: 0.7;
+}
+
+.button-styling:disabled,
+.button-styling[aria-disabled='true'] {
+  background: none !important;
+  color: rgb(142 152 184 / 70%);
+}
+
+.button-styling:disabled > .button-image,
+.button-styling[aria-disabled='true'] > .button-image {
+  opacity: 0.4;
+}
+
+.button:focus-visible {
+  border-radius: 0.2em;
+  box-shadow: none;
+  outline: 2px solid var(--bcgo-light);
+}
+
+.button-tooltip,
+[role='tooltip'] {
+  background: rgb(9 11 20 / 93%);
+  border: 0;
+  border-radius: 0.6em;
+  box-shadow: 0 0 0.9em 0.7em rgb(9 11 20 / 93%);
+  color: var(--bcgo-ink);
+}
+
+/* Our own words that can be pressed */
+.bcgo-word {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: var(--bcgo-ink);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: 0.5em;
+  isolation: isolate;
+  padding: 0;
+  position: relative;
+  text-align: left;
+  transition: color 0.12s;
+  white-space: nowrap;
+
+  &::before {
+    background: var(--bcgo-glow);
+    content: '';
+    inset: -0.12em -1.1em;
+    opacity: 0;
+    pointer-events: none;
+    position: absolute;
+    transition: opacity 0.16s;
+    z-index: -1;
+  }
+
+  &[aria-pressed='true'] {
+    color: var(--bcgo-pale);
+  }
+
+  &:focus-visible {
+    border-radius: 0.2em;
+    outline: 2px solid var(--bcgo-light);
+    outline-offset: 0.15em;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+@media (hover: hover) {
+  .bcgo-word:hover:not(:disabled) {
+    color: var(--bcgo-pale);
+
+    &::before {
+      opacity: 1;
+    }
+  }
+}
+
+/* ------------------------------------------------------- fields, lists, ticks, sliders */
+
+/* A field is a line to write on. */
+input:not([type='range'], [type='checkbox'], [type='radio'], [type='color']),
+textarea,
+select,
+.custom-select {
+  background: var(--bcgo-under) 0 100% / 100% 1px no-repeat;
+  border: 0;
+  border-radius: 0;
+  color: var(--bcgo-ink);
+  color-scheme: dark;
+  outline: none;
+  transition: background-size 0.2s;
+}
+
+:is(input, textarea, select):focus:not([type='range'], [type='checkbox']) {
+  background-image: linear-gradient(90deg, var(--bcgo-light), rgb(167 139 250 / 25%));
+  background-size: 100% 2px;
+}
+
+:is(input, textarea)::placeholder {
+  color: var(--bcgo-muted);
+  opacity: 1;
+}
+
+:is(input, textarea, select):disabled {
+  color: var(--bcgo-muted);
+  opacity: 1;
+}
+
+:is(input, textarea, select):invalid:not(:disabled, :read-only) {
+  background-image: linear-gradient(90deg, var(--bcgo-danger), rgb(252 165 165 / 20%));
+  background-size: 100% 2px;
+  box-shadow: none;
+}
+
+select:hover:not(:disabled) {
+  color: var(--bcgo-pale);
+}
+
+option {
+  background: #0f1220;
+  color: var(--bcgo-ink);
+}
+
+/* A ring, with a tick in it when it is on */
+.checkbox,
+input[type='checkbox'] {
+  appearance: none;
+  background: none;
+  border: 0;
+  position: relative;
+}
+
+.checkbox::before,
+input[type='checkbox']::before {
+  background: none;
+  border: max(1px, 0.055em) solid rgb(238 241 251 / 45%);
+  border-radius: 50%;
+  box-sizing: border-box;
+  clip-path: none;
+  content: '';
+  display: block !important;
+  height: auto;
+  inset: 13%;
+  position: absolute;
+  transform: none;
+  transition:
+    border-color 0.12s,
+    box-shadow 0.16s;
+  visibility: visible;
+  width: auto;
+}
+
+.checkbox:hover,
+input[type='checkbox']:hover {
+  background: none;
+}
+
+.checkbox:hover:not(:disabled)::before,
+input[type='checkbox']:hover:not(:disabled)::before {
+  border-color: var(--bcgo-pale);
+  box-shadow: 0 0 0.6em 0.25em rgb(139 92 246 / 60%);
+}
+
+.checkbox:checked,
+input[type='checkbox']:checked {
+  background: var(--bcgo-tick) 54% 40% / 84% no-repeat;
+}
+
+.checkbox:checked::before,
+input[type='checkbox']:checked::before {
+  background: none;
+  border-color: rgb(94 234 212 / 38%);
+}
+
+.checkbox:disabled,
+input[type='checkbox']:disabled {
+  opacity: 0.45;
+}
+
+.range-input::-webkit-slider-runnable-track {
+  background: rgb(238 241 251 / 24%);
+  border: 0;
+  border-radius: 1em;
+  height: 0.12em;
+}
+
+.range-input::-moz-range-track {
+  background: rgb(238 241 251 / 24%);
+  border: 0;
+  border-radius: 1em;
+  height: 0.12em;
+}
+
+.range-input::-moz-range-progress {
+  background: var(--bcgo-light);
+  border-radius: 1em;
+  height: 0.12em;
+}
+
+.range-input:not([data-thumb])::-webkit-slider-thumb {
+  background: var(--bcgo-pale);
+  border: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0.7em 0.2em rgb(139 92 246 / 70%);
+  height: 0.6em;
+  margin-top: -0.24em;
+  width: 0.6em;
+}
+
+.range-input:not([data-thumb])::-moz-range-thumb {
+  background: var(--bcgo-pale);
+  border: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0.7em 0.2em rgb(139 92 246 / 70%);
+  height: 0.6em;
+  width: 0.6em;
+}
+
+.scroll-box,
+textarea {
+  scrollbar-color: rgb(167 139 250 / 45%) transparent;
+  scrollbar-width: thin;
+}
+
+.dropdown {
+  background: linear-gradient(rgb(11 13 23 / 98%) 90%, rgb(11 13 23 / 80%));
+  border: 0;
+  box-shadow: 0 1.2em 2.5em rgb(0 0 0 / 60%);
+  color: var(--bcgo-ink);
+}
+
+.dropdown-checkbox-grid:hover {
+  color: var(--bcgo-pale);
+}

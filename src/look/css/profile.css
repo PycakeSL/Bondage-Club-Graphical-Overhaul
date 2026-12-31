@@ -1,0 +1,433 @@
+/* Somebody's profile: they stand at the left, and everything about them is written beside them.
+   The line under a word is its bar. One --bcgo-u is one pixel of the game's picture. */
+
+#information-sheet-screen {
+  display: block;
+  font-size: calc(24 * var(--bcgo-u));
+
+  .screen-main-container,
+  .screen-main,
+  .information-sheet {
+    display: contents;
+  }
+
+  .information-sheet-identity-name,
+  .information-sheet-permissions .dropdown-label,
+  .information-sheet-stat-label {
+    color: var(--bcgo-ink);
+  }
+
+  .information-sheet-identity-member-number,
+  .information-sheet-facts,
+  .information-sheet-since,
+  .information-sheet-duration,
+  .information-sheet-note,
+  .information-sheet-empty {
+    color: var(--bcgo-soft);
+  }
+}
+
+/* The room around them fades into the page. */
+#information-sheet-portrait {
+  height: calc(1000 * var(--bcgo-u));
+  left: calc(110 * var(--bcgo-u));
+  mask:
+    linear-gradient(90deg, transparent, #000 24%, #000 76%, transparent),
+    linear-gradient(#000 88%, transparent);
+  margin: 0;
+  mask-composite: intersect;
+  position: absolute;
+  right: auto;
+  top: 0;
+  width: calc(500 * var(--bcgo-u));
+}
+
+/* ------------------------------------------------- where else to go, as words */
+
+#information-sheet-screen .screen-header {
+  min-height: 0;
+  padding: 0;
+
+  [role='menubar'] {
+    direction: ltr;
+    display: flex;
+    gap: calc(44 * var(--bcgo-u));
+    justify-content: flex-end;
+    left: calc(48 * var(--bcgo-u));
+    position: absolute;
+    right: calc(60 * var(--bcgo-u));
+    top: calc(44 * var(--bcgo-u));
+    z-index: 1;
+  }
+
+  [role^='menuitem'] {
+    align-items: center;
+    display: flex;
+    gap: 0.4em;
+    height: calc(46 * var(--bcgo-u));
+    width: auto;
+
+    > .button-image {
+      flex: none;
+      height: calc(32 * var(--bcgo-u));
+      order: 1;
+      position: static;
+      transform: none;
+      width: calc(32 * var(--bcgo-u));
+    }
+
+    > .button-tooltip.button-tooltip {
+      background: none;
+      box-shadow: none;
+      color: inherit;
+      font-size: 1em;
+      padding: 0;
+      position: static;
+      transform: none;
+      visibility: visible;
+      white-space: nowrap;
+    }
+  }
+
+  #information-sheet-exit {
+    --reach-x: 0.4em;
+    margin-right: auto;
+
+    > .button-image {
+      content: var(--bcgo-arrow-left);
+      scale: 1;
+    }
+
+    > .button-tooltip.button-tooltip {
+      display: none;
+    }
+  }
+}
+
+/* ------------------------------------------------- what there is to know */
+
+.information-sheet-body.information-sheet-body {
+  bottom: calc(36 * var(--bcgo-u));
+  column-gap: calc(66 * var(--bcgo-u));
+  font-size: 1em;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.36fr);
+  grid-template-rows: auto minmax(0, max-content) minmax(max-content, 1fr);
+  height: auto;
+  left: calc(760 * var(--bcgo-u));
+  position: absolute;
+  right: calc(60 * var(--bcgo-u));
+  row-gap: calc(34 * var(--bcgo-u));
+  top: calc(112 * var(--bcgo-u));
+
+  &[data-layout='player'] {
+    grid-template-areas:
+      'identity identity identity'
+      'skills reputation relationships'
+      'skills reputation permissions';
+  }
+
+  &[data-layout='online'] {
+    grid-template-areas:
+      'identity identity identity'
+      'reputation relationships relationships'
+      'reputation relationships relationships';
+  }
+
+  &[data-layout='npc'] {
+    grid-template-areas:
+      'identity identity identity'
+      'traits traits relationships'
+      'traits traits relationships';
+  }
+
+  &[data-layout='simple'] {
+    grid-template-areas:
+      'identity identity identity'
+      'relationships relationships relationships'
+      'relationships relationships relationships';
+  }
+}
+
+.information-sheet-identity-slot {
+  font-size: 1em;
+}
+
+.information-sheet-identity {
+  align-items: baseline;
+  column-gap: 1.2em;
+  flex-flow: row wrap;
+  padding: 0;
+  row-gap: 0.2em;
+}
+
+.information-sheet-identity-name {
+  align-items: baseline;
+  column-gap: calc(20 * var(--bcgo-u));
+  flex: 0 0 100%;
+  flex-wrap: wrap;
+  font-size: 0;
+  margin-bottom: calc(6 * var(--bcgo-u));
+}
+
+/* The game writes dots between the names, which have no part of their own. */
+#information-sheet-screen .information-sheet-identity-name {
+  > span {
+    color: var(--bcgo-soft);
+    font-size: calc(26 * var(--bcgo-u));
+  }
+
+  > span:first-child {
+    color: var(--bcgo-ink);
+    font-size: calc(96 * var(--bcgo-u));
+    font-weight: 200;
+    line-height: 1.05;
+    margin-left: calc(-4 * var(--bcgo-u));
+  }
+}
+
+.information-sheet-identity-member-number {
+  font-size: 1em;
+  font-weight: 400;
+  order: 1;
+}
+
+.information-sheet-facts,
+.information-sheet-identity > .information-sheet-since,
+.information-sheet-identity > .information-sheet-duration,
+.information-sheet-identity > .information-sheet-note {
+  font-size: 1em;
+  font-weight: 400;
+  order: 2;
+}
+
+.information-sheet-facts {
+  column-gap: 1.2em;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.information-sheet-facts .information-sheet-fact-value {
+  color: var(--bcgo-ink);
+  font-weight: 500;
+}
+
+.information-sheet-title-forced.information-sheet-title-forced {
+  color: var(--bcgo-danger);
+}
+
+.information-sheet-title-earned.information-sheet-title-earned {
+  color: var(--bcgo-pale);
+}
+
+.information-sheet-birthday.information-sheet-birthday {
+  color: var(--bcgo-rose);
+}
+
+.information-sheet-copy:active {
+  background: var(--bcgo-glow);
+}
+
+#information-sheet-tooltip {
+  background: rgb(9 11 20 / 93%);
+  border: 0;
+  border-radius: 0.6em;
+  box-shadow: 0 0 0.9em 0.7em rgb(9 11 20 / 93%);
+  color: var(--bcgo-ink);
+  font-size: calc(21 * var(--bcgo-u));
+}
+
+.information-sheet-column {
+  gap: calc(10 * var(--bcgo-u));
+  padding: 0 calc(10 * var(--bcgo-u)) calc(10 * var(--bcgo-u)) 0;
+}
+
+.information-sheet-column h3 {
+  border: 0;
+  font-size: calc(30 * var(--bcgo-u));
+  font-weight: 300;
+  letter-spacing: 0;
+  padding: 0;
+  text-align: left;
+}
+
+/* However long these are, they leave room for what is under the column beside them. */
+.information-sheet-area-skills,
+.information-sheet-area-reputation {
+  contain: size;
+}
+
+.information-sheet-relations-slot {
+  min-height: 0;
+  gap: calc(26 * var(--bcgo-u));
+}
+
+.information-sheet-owner,
+.information-sheet-lover,
+.information-sheet-empty {
+  font-size: 1em;
+  font-weight: 500;
+}
+
+.information-sheet-empty.information-sheet-empty {
+  color: var(--bcgo-muted);
+  font-weight: 400;
+}
+
+.information-sheet-ownership,
+.information-sheet-lovership {
+  align-items: baseline;
+  column-gap: 0.9em;
+  flex-flow: row wrap;
+}
+
+.information-sheet-since,
+.information-sheet-duration,
+.information-sheet-note {
+  font-size: calc(21 * var(--bcgo-u));
+  font-weight: 400;
+}
+
+/* ------------------------------------------------- the lines */
+
+.information-sheet-stat {
+  align-items: baseline;
+  column-gap: 0.6em;
+  row-gap: calc(5 * var(--bcgo-u));
+}
+
+.information-sheet-skill {
+  gap: 0;
+}
+
+.information-sheet-stat-value {
+  color: var(--bcgo-soft);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.information-sheet-bimeter,
+.information-sheet-meter,
+.information-sheet-pips {
+  background: linear-gradient(rgb(238 241 251 / 17%), rgb(238 241 251 / 17%)) 0 50% / 100%
+    calc(2 * var(--bcgo-u)) no-repeat;
+  border: 0;
+  height: calc(9 * var(--bcgo-u));
+  margin-bottom: calc(10 * var(--bcgo-u));
+}
+
+.information-sheet-pips {
+  align-items: center;
+  gap: 0;
+}
+
+.information-sheet-pip {
+  --far: 0%;
+  background: none;
+  border: 0;
+  height: calc(3 * var(--bcgo-u));
+}
+
+/* From one level to the next, the line goes from violet to teal. */
+.information-sheet-pip:nth-child(2) {
+  --far: 11%;
+}
+
+.information-sheet-pip:nth-child(3) {
+  --far: 22%;
+}
+
+.information-sheet-pip:nth-child(4) {
+  --far: 33%;
+}
+
+.information-sheet-pip:nth-child(5) {
+  --far: 44%;
+}
+
+.information-sheet-pip:nth-child(6) {
+  --far: 56%;
+}
+
+.information-sheet-pip:nth-child(7) {
+  --far: 67%;
+}
+
+.information-sheet-pip:nth-child(8) {
+  --far: 78%;
+}
+
+.information-sheet-pip:nth-child(9) {
+  --far: 89%;
+}
+
+.information-sheet-pip:nth-child(10) {
+  --far: 100%;
+}
+
+.information-sheet-pip-fill {
+  background: color-mix(in oklab, var(--bcgo-teal) var(--far), var(--bcgo-violet));
+}
+
+.information-sheet-pip-hatch {
+  background: rgb(238 241 251 / 45%);
+}
+
+/* Two-sided ones begin in the middle. The game gives each of them a colour. */
+.information-sheet-bimeter-fill {
+  background: var(--bcgo-violet) !important;
+  bottom: calc(3 * var(--bcgo-u));
+  top: calc(3 * var(--bcgo-u));
+
+  &[data-sign='positive'] {
+    background: linear-gradient(90deg, var(--bcgo-violet), var(--bcgo-light)) !important;
+  }
+
+  &[data-sign='negative'] {
+    background: linear-gradient(90deg, var(--bcgo-rose), var(--bcgo-violet)) !important;
+  }
+}
+
+.information-sheet-bimeter-axis {
+  background: var(--bcgo-soft);
+  bottom: 0;
+  top: 0;
+  width: max(1px, calc(2 * var(--bcgo-u)));
+}
+
+.information-sheet-meter {
+  align-items: center;
+  display: flex;
+}
+
+.information-sheet-meter-fill {
+  background: linear-gradient(90deg, var(--bcgo-violet), var(--bcgo-teal)) !important;
+  height: calc(3 * var(--bcgo-u));
+}
+
+.information-sheet-positive {
+  color: var(--bcgo-teal);
+}
+
+.information-sheet-negative {
+  color: var(--bcgo-danger);
+}
+
+#information-sheet-screen .information-sheet-permissions {
+  align-self: start;
+  font-size: 1em;
+  gap: calc(10 * var(--bcgo-u));
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  padding: 0;
+
+  .dropdown-label {
+    font-size: calc(30 * var(--bcgo-u));
+    font-weight: 300;
+  }
+
+  .custom-select {
+    font-size: calc(24 * var(--bcgo-u));
+    max-width: 100%;
+    padding: 0.2em 0;
+  }
+}

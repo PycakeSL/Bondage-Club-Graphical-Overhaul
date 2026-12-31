@@ -4,7 +4,7 @@ import { settings, strength } from '../settings.js';
 import { partsOf } from './furniture.js';
 import { paint } from './painter.js';
 import { recordOf } from './record.js';
-import { surfaceOf, surfaceOfPart } from './surface.js';
+import { lookForLate, surfaceOf, surfaceOfPart } from './surface.js';
 
 const isPainted = () => settings.light || settings.shine || settings.depth || settings.sharp;
 
@@ -48,6 +48,7 @@ function litCanvas(C, source, { light, across, flipped, step }, veils = [], part
   const key = [light.id, across, settings.strength, flipped, isLit, shine, depth, sharp && step]
     .concat(inside, veils)
     .join('|');
+  lookForLate(C);
   const record = recordOf(C);
   const kept = keptFor(record, source, key);
   if (kept.key === key) return kept.canvas;

@@ -24,7 +24,7 @@ function start() {
   }
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    console.error('BCG+: the lighting could not start.', gl.getProgramInfoLog(program));
+    console.error('BCGO: the lighting could not start.', gl.getProgramInfoLog(program));
     gl = null;
     return;
   }

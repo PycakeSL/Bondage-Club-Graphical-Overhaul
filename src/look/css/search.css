@@ -1,0 +1,889 @@
+/* Looking for a room: one line to search with at the top, the categories at the left, and the
+   rooms at the right, one in each line.
+   One --bcgo-u is as large as one pixel of the game's picture, which is 2000 wide. */
+
+#chat-search-room-header,
+#chat-search-search-menu,
+#chat-search-room-grid,
+#bcgo-picker {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  box-sizing: border-box;
+  color: var(--bcgo-ink);
+  font-size: calc(24 * var(--bcgo-u));
+}
+
+/* ------------------------------------------------- the line at the top. It has no part of
+   its own: these lie over each other, and only what can be pressed is there for the mouse. */
+
+#chat-search-room-header,
+#chat-search-search-menu,
+#bcgo-picker {
+  pointer-events: none;
+}
+
+#chat-search-room-header {
+  display: block;
+}
+
+.chat-search-room-header-section:not([hidden]) {
+  display: contents;
+}
+
+#chat-search-input-search,
+#chat-search-room-header .chat-search-room-button {
+  aspect-ratio: auto;
+  height: calc(46 * var(--bcgo-u));
+  pointer-events: auto;
+  position: absolute;
+  top: calc(8 * var(--bcgo-u));
+}
+
+#chat-search-input-search {
+  border: 0;
+  box-sizing: border-box;
+  left: calc(460 * var(--bcgo-u));
+  width: calc(400 * var(--bcgo-u));
+}
+
+#chat-search-input-search input {
+  box-sizing: border-box;
+  font-size: calc(24 * var(--bcgo-u));
+  padding-inline: calc(4 * var(--bcgo-u));
+  width: 100%;
+}
+
+#chat-search-room-header .chat-search-room-button {
+  width: calc(46 * var(--bcgo-u));
+
+  > .button-image {
+    height: calc(38 * var(--bcgo-u));
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: calc(38 * var(--bcgo-u));
+  }
+}
+
+#chat-search-room-header #chat-search-clear-input-search {
+  filter: none;
+  height: 100%;
+  right: 0;
+  top: 0;
+  width: calc(40 * var(--bcgo-u));
+
+  > .button-image {
+    filter: none !important;
+    width: calc(30 * var(--bcgo-u));
+  }
+}
+
+#chat-search-room-header #chat-search-room-search-button {
+  left: calc(872 * var(--bcgo-u));
+}
+
+/* What was changed counts from the next search on. */
+#chat-search-room-header[data-bcgo-wait] #chat-search-room-search-button:not(:disabled) {
+  --light-at-rest: 1;
+
+  > .button-tooltip {
+    visibility: visible;
+  }
+}
+
+#chat-search-room-prev-page,
+#chat-search-page-count,
+#chat-search-room-next-page {
+  display: none; /* all rooms are in one list */
+}
+
+#chat-search-room-header #chat-search-room-open-search-menu {
+  right: calc(420 * var(--bcgo-u));
+
+  > .button-image {
+    content: var(--bcgo-adjustments);
+    height: calc(28 * var(--bcgo-u));
+    width: calc(28 * var(--bcgo-u));
+  }
+}
+
+#chat-search-room-open-search-menu[aria-expanded='true'] > .button-tooltip {
+  display: none; /* it would lie over what has opened */
+}
+
+#chat-search-room-header #chat-search-hide-rooms {
+  right: calc(114 * var(--bcgo-u));
+}
+
+#chat-search-room-header #chat-search-room-friend-list-button {
+  right: calc(56 * var(--bcgo-u));
+}
+
+#chat-search-room-header:has(#chat-search-hide-rooms[data-mode='FilterMode'])
+  #chat-search-room-open-search-menu {
+  display: none;
+}
+
+/* The way back, before the name of the club */
+#chat-search-room-header #chat-search-room-exit-button,
+#chat-search-room-header #chat-search-hide-rooms[data-mode='FilterMode'] {
+  left: calc(48 * var(--bcgo-u));
+  right: auto;
+
+  > .button-image {
+    content: var(--bcgo-arrow-left);
+    height: calc(32 * var(--bcgo-u));
+    width: calc(32 * var(--bcgo-u));
+  }
+
+  > .button-tooltip {
+    left: 0;
+    right: auto;
+    transform: none;
+  }
+}
+
+#chat-search-room-header
+  :is(#chat-search-hide-rooms, #chat-search-room-friend-list-button)
+  > .button-tooltip {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+/* These say what they do. The game keeps the words for it in their hints. */
+#chat-search-room-header
+  :is(#chat-search-room-create-room-button, #chat-search-room-filter-section > *) {
+  align-items: center;
+  display: flex;
+  gap: calc(8 * var(--bcgo-u));
+  width: auto;
+
+  > .button-image {
+    flex: none;
+    height: calc(30 * var(--bcgo-u));
+    order: 1;
+    position: static;
+    transform: none;
+    width: calc(30 * var(--bcgo-u));
+  }
+
+  > .button-tooltip.button-tooltip {
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    font-size: inherit;
+    padding: 0.2em 0;
+    position: static;
+    transform: none;
+    visibility: visible;
+    white-space: nowrap;
+  }
+}
+
+#chat-search-room-header #chat-search-room-create-room-button {
+  max-width: calc(236 * var(--bcgo-u));
+  right: calc(170 * var(--bcgo-u));
+
+  > .button-tooltip {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* While hiding rooms, the choices for that are in a line of their own. */
+#chat-search-room-filter-section:not([hidden]) {
+  display: flex;
+  font-size: calc(22 * var(--bcgo-u));
+  gap: calc(40 * var(--bcgo-u));
+  left: calc(460 * var(--bcgo-u));
+  position: absolute;
+  top: calc(66 * var(--bcgo-u));
+
+  > .chat-search-room-button.chat-search-room-button {
+    position: relative;
+    top: 0;
+  }
+}
+
+/* ------------------------------------------------- what to search for */
+
+/* It has two lines: the first is always there, the second only while it is open. */
+#chat-search-search-menu {
+  align-content: start;
+  align-items: center;
+  column-gap: calc(28 * var(--bcgo-u));
+  display: flex !important;
+  flex-flow: row wrap;
+  padding-top: calc(8 * var(--bcgo-u));
+  row-gap: calc(12 * var(--bcgo-u));
+
+  &::before {
+    content: '';
+    flex: 0 0 calc(446 * var(--bcgo-u)); /* here is the field to search in */
+    order: -2;
+  }
+
+  &::after {
+    content: '';
+    flex: 0 0 100%;
+    order: 1;
+  }
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+#chat-search-room-header:has(#chat-search-room-filter-section:not([hidden]))
+  ~ #chat-search-search-menu {
+  display: none !important;
+}
+
+.chat-search-search-menu-grid-item.chat-search-search-menu-grid-item {
+  align-items: center;
+  display: flex;
+  gap: calc(10 * var(--bcgo-u));
+  height: calc(46 * var(--bcgo-u));
+  justify-content: flex-start;
+  margin: 0;
+  min-width: 0;
+  order: 2;
+  width: auto;
+}
+
+#chat-search-search-menu[hidden]
+  > :not(
+    #chat-search-search-menu-room-language,
+    #chat-search-search-menu-full-rooms,
+    #chat-search-search-menu-locked-rooms
+  ) {
+  display: none;
+}
+
+#chat-search-search-menu
+  > :is(
+    #chat-search-search-menu-room-language,
+    #chat-search-search-menu-full-rooms,
+    #chat-search-search-menu-locked-rooms
+  ) {
+  order: 0;
+}
+
+#chat-search-search-menu > #chat-search-search-menu-room-language {
+  order: -1;
+}
+
+#chat-search-search-menu-room-language > .element-settings-label {
+  display: none; /* the list itself says it */
+}
+
+#chat-search-search-menu .element-settings-label {
+  color: var(--bcgo-muted);
+  font-size: calc(21 * var(--bcgo-u));
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A switch is a word with a tick after it. */
+#chat-search-search-menu > [data-checkbox] {
+  max-width: calc(280 * var(--bcgo-u));
+  position: relative;
+
+  .element-settings-label {
+    color: var(--bcgo-soft);
+    cursor: pointer;
+    font-size: calc(24 * var(--bcgo-u));
+  }
+
+  /* The game's own words, in other languages, can be long. */
+  .element-settings-label:not([data-bcgo-word]) {
+    font-size: calc(21 * var(--bcgo-u));
+    max-width: calc(140 * var(--bcgo-u));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .element-settings-label[data-bcgo-word] {
+    font-size: 0;
+
+    &::after {
+      content: attr(data-bcgo-word);
+      font-size: calc(24 * var(--bcgo-u));
+    }
+  }
+
+  &:has(:checked) .element-settings-label {
+    color: var(--bcgo-ink);
+  }
+
+  &:hover .element-settings-label {
+    color: var(--bcgo-pale);
+  }
+}
+
+#chat-search-search-menu .checkbox {
+  flex: none;
+  height: calc(30 * var(--bcgo-u));
+  width: calc(30 * var(--bcgo-u));
+}
+
+#chat-search-search-menu .element-button-group {
+  background: none;
+  border: 0;
+  display: flex;
+  gap: calc(4 * var(--bcgo-u));
+  overflow: visible;
+}
+
+#chat-search-search-menu .element-button-group-button {
+  height: calc(42 * var(--bcgo-u));
+  width: calc(42 * var(--bcgo-u));
+}
+
+#chat-search-search-menu .element-button-group-button .button-image {
+  height: calc(34 * var(--bcgo-u));
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(34 * var(--bcgo-u));
+}
+
+#chat-search-search-menu .custom-select {
+  background: none;
+  box-sizing: border-box;
+  cursor: pointer;
+  font-size: calc(24 * var(--bcgo-u));
+  height: calc(42 * var(--bcgo-u));
+  max-width: calc(190 * var(--bcgo-u));
+  padding: 0;
+}
+
+#chat-search-search-menu-room-size-grid {
+  align-items: center;
+  column-gap: calc(8 * var(--bcgo-u));
+  display: flex;
+}
+
+#chat-search-search-menu .chat-search-room-size-input {
+  box-sizing: border-box;
+  font-size: calc(22 * var(--bcgo-u));
+  height: calc(38 * var(--bcgo-u));
+  text-align: center;
+  width: calc(56 * var(--bcgo-u));
+}
+
+.chat-search-search-menu-room-size-label,
+#chat-search-search-menu-search-button {
+  display: none; /* first the smallest, then the largest; and the glass at the top searches */
+}
+
+/* ------------------------------------------------- the categories */
+
+#bcgo-picker {
+  h2 {
+    font-size: calc(34 * var(--bcgo-u));
+    font-weight: 300;
+    left: calc(112 * var(--bcgo-u));
+    line-height: calc(46 * var(--bcgo-u));
+    margin: 0;
+    max-width: calc(320 * var(--bcgo-u));
+    overflow: hidden;
+    position: absolute;
+    text-overflow: ellipsis;
+    top: calc(44 * var(--bcgo-u));
+    white-space: nowrap;
+  }
+
+  nav {
+    align-items: flex-start;
+    bottom: calc(28 * var(--bcgo-u));
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    font-size: calc(26 * var(--bcgo-u));
+    left: 0;
+    overflow: hidden auto;
+    padding-left: calc(60 * var(--bcgo-u));
+    pointer-events: auto;
+    position: absolute;
+    scrollbar-color: rgb(167 139 250 / 40%) transparent;
+    scrollbar-width: thin;
+    top: calc(146 * var(--bcgo-u));
+    width: calc(412 * var(--bcgo-u));
+  }
+
+  .bcgo-line {
+    align-items: center;
+    display: flex;
+    flex: none;
+    gap: calc(14 * var(--bcgo-u));
+    height: calc(46 * var(--bcgo-u));
+    max-width: 100%;
+  }
+
+  .bcgo-line > .bcgo-word:first-child {
+    display: block;
+    line-height: 1.4;
+    max-width: calc(250 * var(--bcgo-u));
+  }
+
+  form {
+    align-items: baseline;
+    display: flex;
+    gap: calc(28 * var(--bcgo-u));
+    left: calc(460 * var(--bcgo-u));
+    pointer-events: auto;
+    position: absolute;
+    right: calc(60 * var(--bcgo-u));
+    top: calc(108 * var(--bcgo-u));
+  }
+
+  form[hidden] {
+    display: none;
+  }
+
+  label {
+    align-items: baseline;
+    color: var(--bcgo-soft);
+    display: flex;
+    gap: calc(12 * var(--bcgo-u));
+  }
+
+  input {
+    font: inherit;
+    padding: calc(4 * var(--bcgo-u)) 0;
+    width: calc(230 * var(--bcgo-u));
+  }
+
+  .bcgo-words,
+  .bcgo-words input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  output {
+    color: var(--bcgo-teal);
+    white-space: nowrap;
+  }
+}
+
+.bcgo-number {
+  color: var(--bcgo-soft);
+  font-size: calc(22 * var(--bcgo-u));
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+#bcgo-picker .bcgo-new,
+#bcgo-picker .bcgo-usual {
+  color: var(--bcgo-soft);
+  flex: none;
+  height: calc(46 * var(--bcgo-u));
+}
+
+#bcgo-picker .bcgo-new {
+  margin-top: calc(12 * var(--bcgo-u));
+}
+
+#bcgo-picker .bcgo-usual {
+  color: var(--bcgo-muted);
+  font-size: calc(22 * var(--bcgo-u));
+}
+
+.bcgo-new::after,
+.bcgo-pencil::after,
+.bcgo-close::after {
+  background: var(--bcgo-plus) center / contain no-repeat;
+  content: '';
+  flex: none;
+  height: 0.85em;
+  width: 0.85em;
+}
+
+.bcgo-pencil::after {
+  background-image: var(--bcgo-pencil);
+}
+
+.bcgo-close::after {
+  background-image: var(--bcgo-x);
+  height: 1em;
+  width: 1em;
+}
+
+@media (hover: hover) {
+  .bcgo-line:not(:hover) > .bcgo-pencil:not(:focus-visible) {
+    opacity: 0;
+  }
+}
+
+/* ------------------------------------------------- the rooms */
+
+#chat-search-room-grid {
+  border-top: 0 solid transparent;
+  display: block;
+  mask: linear-gradient(#000 calc(100% - 50 * var(--bcgo-u)), transparent);
+  overflow: hidden auto;
+  padding: 0 calc(16 * var(--bcgo-u)) calc(50 * var(--bcgo-u));
+  scrollbar-color: rgb(167 139 250 / 50%) transparent;
+  scrollbar-width: thin;
+}
+
+/* A second line above them moves the rooms down. */
+#chat-search-search-menu:not([hidden]) ~ #chat-search-room-grid,
+#chat-search-room-header:has(#chat-search-room-filter-section:not([hidden]))
+  ~ #chat-search-room-grid,
+#bcgo-picker.bcgo-editing ~ #chat-search-room-grid {
+  border-top-width: calc(26 * var(--bcgo-u));
+}
+
+.bcgo-rooms h3 {
+  align-items: center;
+  background: linear-gradient(90deg, rgb(201 187 255 / 40%), transparent 60%) 0 100% / 100% 1px
+    no-repeat;
+  display: flex;
+  font-size: calc(26 * var(--bcgo-u));
+  font-weight: 600;
+  gap: calc(14 * var(--bcgo-u));
+  height: calc(46 * var(--bcgo-u));
+  margin: calc(18 * var(--bcgo-u)) calc(24 * var(--bcgo-u)) calc(6 * var(--bcgo-u));
+}
+
+.bcgo-rooms:first-child h3 {
+  margin-top: 0;
+}
+
+.bcgo-fold.bcgo-fold {
+  color: var(--bcgo-pale);
+
+  &::after {
+    background: var(--bcgo-chevron-down) center / contain no-repeat;
+    content: '';
+    height: 0.8em;
+    transition: rotate 0.15s;
+    width: 0.8em;
+  }
+
+  &[aria-expanded='false']::after {
+    rotate: -90deg;
+  }
+
+  &:disabled::after {
+    content: none;
+  }
+}
+
+.bcgo-none {
+  color: var(--bcgo-soft);
+  margin: calc(20 * var(--bcgo-u)) calc(24 * var(--bcgo-u));
+}
+
+.chat-search-room {
+  align-items: center;
+  column-gap: calc(18 * var(--bcgo-u));
+  contain-intrinsic-height: auto calc(42 * var(--bcgo-u));
+  content-visibility: auto;
+  grid-template-columns:
+    calc(24 * var(--bcgo-u)) minmax(0, calc(400 * var(--bcgo-u))) calc(84 * var(--bcgo-u))
+    minmax(0, 1fr) calc(170 * var(--bcgo-u)) calc(84 * var(--bcgo-u)) calc(40 * var(--bcgo-u));
+  grid-template-rows: calc(42 * var(--bcgo-u));
+  grid-auto-rows: 0;
+  overflow: hidden;
+}
+
+/* The whole line can be pressed. */
+.chat-search-room-join-button {
+  --light: var(--bcgo-glow-row);
+  --reach-x: 0px;
+  --reach-y: 0px;
+  align-self: stretch;
+  grid-area: 1 / 1 / 2 / -1;
+}
+
+/* The game writes a dash between the name and the host, which has no part of its own. */
+.chat-search-room-title.chat-search-room-title {
+  display: contents;
+  font-size: 0 !important;
+
+  > span {
+    grid-row: 1;
+    overflow: hidden;
+    pointer-events: none;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  > .chat-search-room-members {
+    text-align: right;
+  }
+}
+
+.chat-search-room-name {
+  font-size: calc(24 * var(--bcgo-u));
+  font-weight: 500;
+  grid-column: 2;
+}
+
+.chat-search-room-creator {
+  color: var(--bcgo-soft);
+  font-size: calc(22 * var(--bcgo-u));
+  grid-column: 5;
+}
+
+.chat-search-room-members {
+  color: var(--bcgo-soft);
+  font-size: calc(22 * var(--bcgo-u));
+  font-variant-numeric: tabular-nums;
+  grid-column: 6;
+}
+
+.chat-search-room-description.chat-search-room-description {
+  color: var(--bcgo-soft);
+  font-size: calc(22 * var(--bcgo-u));
+  grid-area: 1 / 4;
+  height: auto;
+  line-height: 1.4;
+  margin: 0;
+  text-align: left;
+  transform: none;
+  width: auto;
+}
+
+.chat-search-room-icons.chat-search-room-icons {
+  flex-direction: row;
+  gap: calc(4 * var(--bcgo-u));
+  grid-area: 1 / 3;
+  margin: 0;
+  width: auto;
+}
+
+.chat-search-room-icon {
+  flex: none;
+  height: calc(32 * var(--bcgo-u));
+  margin: 0;
+  opacity: 0.7;
+  width: calc(24 * var(--bcgo-u));
+}
+
+.chat-search-room-page-button.chat-search-room-page-button {
+  aspect-ratio: 1;
+  background: none;
+  grid-area: 1 / 7;
+  height: calc(38 * var(--bcgo-u));
+  margin: 0;
+  width: auto;
+
+  > .button-image {
+    height: calc(32 * var(--bcgo-u));
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: calc(32 * var(--bcgo-u));
+  }
+
+  > .button-tooltip.button-tooltip {
+    bottom: auto;
+    left: auto;
+    right: 120%;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+}
+
+@media (hover: hover) {
+  .chat-search-room:not(:hover, :focus-within) > .chat-search-room-page-button {
+    opacity: 0;
+  }
+
+  .chat-search-room:hover > .chat-search-room-title > .chat-search-room-name {
+    color: var(--bcgo-pale);
+  }
+}
+
+/* Friends, games and what is not allowed there: at the end of the description. It is always
+   there for friends, and for the others while the mouse is on the line. */
+.chat-search-room-join-button > .button-tooltip.button-tooltip {
+  background: linear-gradient(90deg, transparent, rgb(13 14 27 / 94%) 3em);
+  box-shadow: none;
+  box-sizing: border-box;
+  font-size: calc(21 * var(--bcgo-u));
+  inset: 0 calc(354 * var(--bcgo-u)) 0 auto;
+  max-width: calc(560 * var(--bcgo-u));
+  min-width: 0;
+  padding-left: 4em;
+  transform: none;
+}
+
+.chat-search-room-join-button:is([data-with-friends='true'], [data-temporary-hidden='true'])
+  > .button-tooltip {
+  visibility: visible;
+}
+
+.chat-search-room-tooltip {
+  align-items: center;
+  flex-direction: row;
+  gap: 1em;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.chat-search-room-tooltip-entry {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: var(--bcgo-pale);
+  font-size: 1em;
+  height: auto;
+  line-height: 1.4;
+  overflow: hidden;
+  padding: 0;
+  text-overflow: ellipsis;
+  text-wrap: nowrap;
+  width: auto;
+}
+
+.chat-search-room-tooltip-friends {
+  color: var(--bcgo-teal);
+}
+
+.chat-search-room-tooltip-blocked {
+  color: var(--bcgo-danger);
+}
+
+.chat-search-room-join-button[data-with-friends='true']
+  ~ .chat-search-room-title
+  > .chat-search-room-name {
+  color: var(--bcgo-teal);
+}
+
+.chat-search-room-join-button[data-blocked='true']
+  ~ .chat-search-room-title
+  > .chat-search-room-name {
+  color: var(--bcgo-danger);
+}
+
+.chat-search-room-join-button[data-full='true']
+  ~ :is(.chat-search-room-title > span, .chat-search-room-icons, .chat-search-room-description) {
+  opacity: 0.62;
+}
+
+/* While hiding rooms, those that are hidden are crossed out. */
+.chat-search-filter-search .chat-search-room .chat-search-room-join-button {
+  background: none;
+}
+
+.chat-search-room-join-button[data-temporary-hidden='true']
+  ~ .chat-search-room-title
+  > .chat-search-room-name {
+  color: var(--bcgo-danger);
+  text-decoration: line-through;
+}
+
+/* ------------------------------------------------- more about one room, and questions */
+
+#chat-search-room-page-exit {
+  height: calc(56 * var(--bcgo-u));
+  width: calc(56 * var(--bcgo-u));
+
+  > .button-image {
+    height: calc(36 * var(--bcgo-u));
+    width: calc(36 * var(--bcgo-u));
+  }
+}
+
+#chat-search-room-page-dialog::backdrop,
+#chat-search-filter-help-screen::backdrop {
+  background: rgb(9 11 20 / 84%);
+}
+
+#chat-search-room-page,
+#chat-search-filter-unhide-confirm,
+#chat-search-filter-help-screen {
+  background: rgb(9 11 20 / 96%) !important;
+  border: 0;
+  border-radius: 0;
+  box-shadow: 0 0 calc(120 * var(--bcgo-u)) calc(110 * var(--bcgo-u)) rgb(9 11 20 / 96%);
+  box-sizing: border-box;
+  color: var(--bcgo-ink);
+  font-size: calc(24 * var(--bcgo-u));
+  padding: calc(24 * var(--bcgo-u));
+}
+
+.chat-search-room-page-title {
+  font-size: calc(44 * var(--bcgo-u));
+  font-weight: 300;
+  padding-right: 2em;
+}
+
+.chat-search-room-page-creator {
+  color: var(--bcgo-soft);
+  font-size: 1em;
+}
+
+.chat-search-room-page-description {
+  background: none;
+  font-size: 1em;
+  line-height: 1.45;
+  padding-inline: 0;
+}
+
+.chat-search-room-page-member-count {
+  background: none;
+  border: 0;
+  color: var(--bcgo-soft);
+}
+
+.chat-search-room-page-footer {
+  gap: 1.6em;
+  padding: calc(24 * var(--bcgo-u));
+}
+
+.chat-search-room-page-tags {
+  gap: 1em;
+}
+
+.chat-search-room-page-tag.chat-search-room-page-tag:disabled {
+  color: var(--bcgo-soft);
+  padding-inline: 0;
+}
+
+.chat-search-room-page-tag-block.chat-search-room-page-tag-block:disabled,
+.chat-search-room-page-tag-block .button-tooltip {
+  color: var(--bcgo-danger);
+}
+
+.chat-search-room-page-tag-game.chat-search-room-page-tag-game:disabled,
+.chat-search-room-page-tag-game .button-tooltip {
+  color: var(--bcgo-pale);
+}
+
+.chat-search-room-page-tag-friends.chat-search-room-page-tag-friends:disabled,
+.chat-search-room-page-tag-friends .button-tooltip {
+  color: var(--bcgo-teal);
+}
+
+.chat-search-room-page-tag .button-tooltip {
+  background: rgb(9 11 20 / 93%);
+}
+
+#chat-search-filter-unhide-confirm button {
+  background: none;
+  border: 0;
+  color: var(--bcgo-ink);
+  font-size: 1em;
+  font-weight: 400;
+
+  &:hover {
+    background: var(--bcgo-glow);
+    color: var(--bcgo-pale);
+  }
+}
+
+#chat-search-filter-unhide-confirm #chat-search-filter-unhide-confirm-confirm {
+  color: var(--bcgo-danger);
+}

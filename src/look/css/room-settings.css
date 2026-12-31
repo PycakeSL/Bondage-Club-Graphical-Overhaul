@@ -1,0 +1,132 @@
+/* Changing a room: small pages in the middle of the screen. One --bcgo-u is as large as one
+   pixel of the game's picture, which is 2000 wide. */
+
+#chat-admin-screen,
+#chatroom-admin-subscreen,
+#chat-block-item-screen {
+  --gap: calc(10 * var(--bcgo-u));
+  font-size: calc(22 * var(--bcgo-u));
+
+  &,
+  .screen-header,
+  .screen-hgroup {
+    --menu-button-size: calc(54 * var(--bcgo-u));
+  }
+}
+
+:is(#chat-admin-screen, #chatroom-admin-subscreen, #chat-block-item-screen) .screen-hgroup {
+  font-size: calc(28 * var(--bcgo-u));
+  min-height: var(--menu-button-size);
+}
+
+:is(#chat-admin-screen, #chatroom-admin-subscreen, #chat-block-item-screen)
+  :is(.screen-main, .screen-aside-r) {
+  box-sizing: border-box;
+}
+
+/* Name, language and size, then what it is about, then who may do what */
+
+#chat-admin-screen .screen-main-container {
+  gap: calc(26 * var(--bcgo-u));
+  grid-template-columns: 0 minmax(0, 2.1fr) minmax(0, 1fr);
+  padding-top: calc(14 * var(--bcgo-u));
+}
+
+#chat-admin-screen-main {
+  gap: calc(6 * var(--bcgo-u));
+}
+
+.chat-admin-identity {
+  column-gap: calc(12 * var(--bcgo-u));
+  row-gap: calc(8 * var(--bcgo-u));
+}
+
+#chat-admin-screen :is(input, select, textarea) {
+  padding-inline: calc(4 * var(--bcgo-u));
+}
+
+#chat-admin-screen .element-settings-label {
+  color: var(--bcgo-muted);
+  font-size: calc(19 * var(--bcgo-u));
+}
+
+.chat-admin-description-label,
+.chat-admin-list .element-settings-label {
+  text-align: left;
+}
+
+.chat-admin-description-label {
+  margin-top: calc(6 * var(--bcgo-u));
+}
+
+.chat-admin-lists {
+  gap: calc(16 * var(--bcgo-u));
+}
+
+#chat-admin-screen .chat-admin-list textarea {
+  font-size: calc(18 * var(--bcgo-u));
+}
+
+.chat-admin-text-button .button-label {
+  line-height: calc(35 * var(--bcgo-u));
+  max-height: none;
+}
+
+#chat-block-item-list .checkbox {
+  height: calc(34 * var(--bcgo-u));
+  width: calc(34 * var(--bcgo-u));
+}
+
+.chat-admin-quickadd {
+  gap: calc(6 * var(--bcgo-u));
+}
+
+.chat-admin-quickadd .chat-admin-text-button {
+  height: calc(34 * var(--bcgo-u));
+}
+
+.chat-admin-quickadd .button-label {
+  font-size: calc(17 * var(--bcgo-u));
+  line-height: calc(30 * var(--bcgo-u));
+}
+
+.chat-admin-note {
+  color: var(--bcgo-muted);
+  font-size: calc(17 * var(--bcgo-u));
+}
+
+#chat-admin-screen-aside-r {
+  gap: calc(12 * var(--bcgo-u));
+}
+
+/* The picture of the room fades out at its edges. */
+.chat-admin-background-preview-open img {
+  border: 0;
+  mask:
+    linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent),
+    linear-gradient(transparent, #000 10%, #000 90%, transparent);
+  mask-composite: intersect;
+}
+
+#chatroom-admin-subscreen-grid {
+  border: 0;
+}
+
+.room-custom-section h2 {
+  border-bottom-color: rgb(238 241 251 / 14%);
+}
+
+.room-custom-empty {
+  color: var(--bcgo-muted);
+}
+
+.room-custom-frame {
+  background: none;
+  border: 0;
+}
+
+.room-custom-music-play[aria-pressed='true'],
+.room-custom-track-select[aria-pressed='true'],
+#chat-admin-customization.chat-admin-has-custom {
+  color: var(--bcgo-teal);
+}
