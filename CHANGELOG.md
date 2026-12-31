@@ -2,6 +2,12 @@
 
 The newest version is at the top.
 
+## 0.6.1 · 2026-12-31
+
+Nothing changes in the game. The makers of Bondage Club now have written permission to build this
+plugin into it, as long as the game names the plugin and its maker. The license for everybody
+else stays the same.
+
 ## 0.6.0 · 2026-12-31
 
 - **A new name:** Bondage Club Graphical Overhaul, BCGO for short. If you have BCG+, it goes on

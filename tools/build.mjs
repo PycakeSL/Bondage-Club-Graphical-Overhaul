@@ -81,6 +81,8 @@ const scriptOf = (file, name) =>
     '// ==/UserScript==',
     '// Copyright (C) 2026 PycakeSL. Free software under the GNU General Public License,',
     '// version 3, without any warranty: https://www.gnu.org/licenses/gpl-3.0.html',
+    '// The makers of Bondage Club have an additional permission to build it into the game:',
+    `// ${homepage}/blob/main/PERMISSION.md`,
     '// Made from the files in src/ by tools/build.mjs: change those, not this one.',
     '/*',
     'The icons are from Tabler Icons, https://tabler.io/icons, under this license:',

@@ -179,6 +179,11 @@ To release: raise the version in `package.json`, describe it in `CHANGELOG.md`, 
 Copyright (C) 2026 PycakeSL. You may use, change and share this under the
 [GNU General Public License, version 3](LICENSE). It comes without any warranty.
 
+**For the makers of Bondage Club:** you may also build the plugin into the game, as a whole or in
+parts, without the conditions of that license, as long as the game names the plugin and its
+maker. See [PERMISSION.md](PERMISSION.md). Whoever sends a change to this repository agrees to
+both.
+
 The icons are from [Tabler Icons](https://tabler.io/icons), under the
 [MIT license](src/look/icons/LICENSE).
 

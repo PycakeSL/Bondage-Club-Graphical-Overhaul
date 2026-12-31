@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bondage Club Graphical Overhaul
 // @namespace    https://www.bondageprojects.com/
-// @version      0.6.0
+// @version      0.6.1
 // @description  Room lighting, shadows, reflections, shiny materials, gentle movement, atmosphere and a new look for all screens of Bondage Club.
 // @match        https://bondageprojects.elementfx.com/*
 // @match        https://www.bondageprojects.elementfx.com/*
@@ -22,6 +22,8 @@
 // ==/UserScript==
 // Copyright (C) 2026 PycakeSL. Free software under the GNU General Public License,
 // version 3, without any warranty: https://www.gnu.org/licenses/gpl-3.0.html
+// The makers of Bondage Club have an additional permission to build it into the game:
+// https://github.com/PycakeSL/Bondage-Club-Graphical-Overhaul/blob/main/PERMISSION.md
 // Made from the files in src/ by tools/build.mjs: change those, not this one.
 /*
 The icons are from Tabler Icons, https://tabler.io/icons, under this license:
@@ -52,7 +54,7 @@ SOFTWARE.
 (function() {
 
 // package.json
-	var version = "0.6.0";
+	var version = "0.6.1";
 	var homepage = "https://github.com/PycakeSL/Bondage-Club-Graphical-Overhaul";
 
 // src/core/canvases.js

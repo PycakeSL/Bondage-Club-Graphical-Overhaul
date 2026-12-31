@@ -12,6 +12,7 @@ where they are.
 | How the code is organised, every command   | `README.md`                                   |
 | What players were told about each version  | `CHANGELOG.md`                                |
 | How every screen must look                 | `DESIGN.md`                                   |
+| Who may use the code, and how              | `LICENSE` and `PERMISSION.md`                 |
 | The version                                | `package.json`, nowhere else                  |
 | Everything it uses of the game             | the list in `eslint.config.js`                |
 | The switches and sliders                   | `src/settings.js`                             |
@@ -31,6 +32,7 @@ where they are.
    is clicked, blindfolded or in a cage. Only the player switches them off; the wardrobe has a
    switch of its own.
 4. **Never copy code or art from other addons.** The plugin is GPLv3 and its code is its own.
+   Only because of that can `PERMISSION.md` let the makers of the game build it in.
    Sounds need a free license, and their makers named in `src/sound/README.md`.
 5. **Never put anything private in this repository:** no password, token, e-mail address, real
    name or folder of somebody's computer. It is public, and what was pushed once stays in the
